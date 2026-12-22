@@ -1,0 +1,153 @@
+MASTER DEVELOPMENT PROMPT
+Offline Inventory & Universal QR • Native Android
+
+Build the complete working Android project and installable APK. Use “Stock Register” as a replaceable working name for a new app. Preserve an existing project's branding, application ID, user data, signing continuity and unrelated edits. Start by inspecting the available project. If empty, initialise a clean project. Continue through implementation, testing and packaging. A plan alone is insufficient.
+
+SUCCESS FROM THE STOREKEEPER'S POINT OF VIEW
+
+I can receive a packet, weigh loose stock, locate a batch, print labels and issue supplies without training or internet. I can also type a standalone label without adding anything to inventory. Anyone with a standard text-capable QR reader can see the selected details offline. Inside this app I see a polished table, the source of each value and the correct stock actions. I never have to guess whether a quantity is printed or current.
+
+01   STRICT OPERATING RULES
+
+• Run exactly one working agent at a time. No parallel research, background reviewers, recursive delegation or agent debates. The coordinator yields while a specialist works. Wait for the handoff before activating the next role. If delegation is unavailable, execute the same roles sequentially yourself and report that accurately.
+• Use free, maintainable dependencies with compatible licenses. No paid APIs, registration, mandatory accounts, ads, analytics, remote services, downloadable scanner models or internet permission. Dependency downloads at build time are allowed. The installed app must work on first launch in airplane mode.
+• No fake data in production, decorative non-working buttons, placeholder screens, silent data loss, hidden sync, unverified hardware claims or fabricated results. Keep fixtures in tests. Never erase a database to fix an upgrade.
+• Ask only for missing decisions that materially affect safety, ownership or irreversible changes. Continue independent work. Never publish, upload private inventory, expose signing secrets or overwrite user work.
+• Use Kotlin, Jetpack Compose, Material 3, Room, coroutines/Flow, ViewModels and a thin repository with a single stock transaction service. Use CameraX and a bundled offline decoder plus a tested QR encoder. Use stable compatible versions, a Gradle wrapper and pinned dependencies. Prefer a simple single app module unless the existing project warrants more. Support Android 8+ where dependencies permit. Document actual toolchain and supported versions.
+
+02   SEQUENTIAL TEAM AND TOKEN CONTROL
+
+Use one compact STATUS.md with requirement IDs, current role, completed checks, decisions, changed paths, open issues and next action. Keep detailed logs separately. Each specialist owns its implementation and focused tests. Return a handoff of at most 100 words plus file paths and check results. The coordinator reviews the change and evidence. Route a failed check back to its owner before dependent work. Mark unavailable hardware checks pending and proceed with independent tests.
+
+Activate these roles in order. The token controller runs briefly at each boundary after the current worker stops.
+
+01 Coordinator — inspect instructions, project, git status, environment and available test devices. Map sections 03–10 to owners and checks. Record assumptions once.
+02 Token-saving agent — establish budget, index relevant files and select the smallest useful context for each role. Enforce the rules below.
+03 UX and accessibility designer — specify navigation, scan card, forms, states and bilingual strings. Walk through receiving, issuing and manual QR creation before coding.
+04 Android foundation engineer — set up build, theme, navigation, state handling, localisation and dependency checks. Verify compilation.
+05 Data and inventory engineer — implement schema, migrations, exact unit arithmetic, ledger, transactions and validation. Pass stock tests before wiring screens.
+06 Inventory UI engineer — implement Home, Inventory, item details, stock forms, physical counts and history using real data.
+07 QR engineer — implement payload, parser, standalone and linked labels, camera, image import, result tables, comparison and safe import. Pass independent round-trip checks.
+08 Print engineer — implement layouts, preview, PNG, PDF, Android printing and compatible Bluetooth support. Check exported files by decoding rendered labels.
+09 Reports and data portability engineer — implement filters, exports, spreadsheet import, backups, restore and reconciliation.
+10 Privacy and reliability engineer — implement alerts, app lock and permission handling. Audit imports, storage, recovery, merged manifest and offline behaviour.
+11 QA and performance engineer — execute section 09, document defects, return them serially to owners, then retest. Check small screens and low-memory behaviour.
+12 Release engineer — package only after the final checks, verify artifacts and provide section 10. Coordinator closes the requirement checklist.
+
+STRICT TOKEN-SAVING AGENT CONTRACT
+
+• If usage is measurable, allocate 10% for discovery/design, 60% implementation, 20% verification/fixes and 10% release/handoff. Rebalance from savings. Reserve the final 30% for verification and delivery. When counters are unavailable use phase progress and clearly label estimates. Never invent token numbers.
+• Reuse an existing project map or Graphify graph when available and useful. Update only affected areas. Otherwise use targeted file searches. No installation just to map the repository.
+• Give each worker only its task, constraints, interfaces, relevant files and last handoff. Avoid resending the whole prompt, repository, binaries, generated files, previous conversations or build logs. Inspect changed lines and the first actionable error. Cap routine log excerpts at 40 lines.
+• Implement directly in files. No duplicate specifications, repeated summaries, unnecessary rewrites, cosmetic architecture changes or full source dumps in chat. Reuse components, queries and test fixtures. Cache successful checks until their inputs change.
+• Prefer targeted compile, unit and instrumentation tasks. Avoid repeated clean builds and APK packaging after every edit. Build test APKs when required. Rebuild delivery APKs only after relevant changes.
+• After two unsuccessful attempts at the same fault, isolate a minimal reproduction and change the approach. Never retry identical commands without new evidence.
+• Before context exhaustion, save a concise checkpoint with remaining tests, exact failing command and next step. Resume from that checkpoint. Never sacrifice data integrity, requested features or testing to save tokens. Never claim automatic future work when execution has stopped.
+
+03   KEEP THE APP SIMPLE
+
+Use five bottom tabs in this order — Home, Inventory, Scan, QR Maker, Reports. Make Scan easy to reach. Put settings, backups, templates, units and locations behind a settings icon. No mandatory tutorial. First launch offers Add item, Scan and Make QR. No login.
+
+Home shows distinct item count, low stock, zero stock, expiring soon, expired and today's receipts/issues. Tap each card to open the matching filtered list. Group quantities by compatible unit. Never add litres to kilograms. Avoid duplicate cards and charts that occupy the first screen.
+
+Inventory has instant search by nomenclature, ID, batch, supplier or location, filter chips, sorting and clear filters. Group by item, expand into batch, receipt, location and packet as applicable. Show available and held quantities separately. Put Receive, Issue and Transfer within easy reach. Show other actions in More.
+
+Use readable typography, generous spacing, restrained colour, clear icons with text, light/dark modes, Hindi and English, TalkBack labels, 48 dp tap targets, scalable fonts and large numeric inputs. Wrap long names and Hindi text. Stack label above value when space is limited. Preserve drafts across rotation. Handle empty, loading, invalid, denied permission, low storage and save failure states with clear recovery. Keep common forms short with More details collapsed.
+
+04   RECORDS AND STOCK RULES
+
+• Item master includes stable UUID, unique editable display code with automatic default, nomenclature, category, base unit, quantity precision, minimum threshold, optional photo, notes and custom fields. Warn on likely duplicates while allowing legitimate similar names.
+• Receipt includes item, quantity, unit, receiving date defaulting to local today, supplier, reference, batch, manufacturing date, expiry, location and optional packet IDs. Allow unknown expiry or batch without inventing data. Default location to Unassigned. Support Store / Room / Rack / Shelf / Bin and free custom locations. Distinguish separate receipts even for the same batch. Flag conflicting batch metadata for review.
+• Units include packets, boxes, kg, g, L, mL, Nos and user-defined names. Use exact scaled integers or decimal arithmetic with documented precision and overflow checks. Pieces and sealed packets default to whole numbers. Allow fractional weight and volume. Convert compatible units exactly. Convert packets only using a confirmed item-specific pack size. Store the factor used historically. Never count both packets and their contents as separate stock. Explain partial pack handling before posting.
+• Require positive quantities for movements, valid dates and a destination different from the source for transfers. Reject expiry before manufacturing. Warn about already-expired receipts and isolate them from available stock. Dates are local calendar dates. A batch is valid through its expiry date. Unknown expiry gets an explicit label.
+• Store immutable movement IDs, time, item, receipt/batch, packet where relevant, quantity, unit, source, destination, reference, recipient/issuer when supplied and reason. Receive, issue, return, transfer, quarantine, release, damage, disposal, count adjustment and reversal all use one atomic posting service. Never edit balance directly. Keep held stock physically on hand until disposal. Avoid double-subtracting stock with multiple warnings.
+• Show source, destination, quantity and resulting balance before confirmation. Recheck availability inside the database transaction. Prevent double submissions, stale screen writes, negative balances and partial transfers. Scanning alone never changes inventory. Block normal issue of expired, damaged or quarantined stock.
+• Suggest earliest valid expiry first (FEFO), then receipt order (FIFO) for ties and undated stock, with undated stock after dated stock. Show split allocations before issue. Allow selection of another eligible batch. Validate returns against outstanding issued amounts. Inspect returns before release.
+• Correct mistakes with a linked compensating entry and reason. Reject duplicate reversals and reversals that would invalidate later stock. Archive used records while preserving history. Audit metadata changes.
+• Count mode records expected, counted and variance by location. Suppress repeat scans of the same unique packet. For batch labels ask for quantity. Keep uncounted rows distinct from zero. Recheck intervening transactions and require approval before posting adjustments.
+
+05   UNIVERSAL QR AND CUSTOM LABELS
+
+Offer two large choices, Enter manually and Choose from inventory. Both support preview, edit, save template, share, export and print. A manual QR can be created without saving an inventory record. Selecting existing inventory must let the user choose the exact item, batch, receipt, location or packet. Never silently combine different batches into a single expiry or location.
+
+Default to hybrid QR. Embed readable UTF-8 plain text, a version header, stable opaque reference and scope. Use standard QR encoding with UTF-8 ECI where appropriate. No proprietary encoding, mandatory URL, binary payload or internet lookup. A normal text scanner should show useful fields immediately. Reader display and Unicode support can vary. Verify with independent readers before making compatibility claims.
+
+Example of the exact human-readable layout, using illustrative values
+
+STOCK QR v1
+Nomenclature: Basmati Rice
+Quantity: 25
+Unit: kg
+Received: 2026-12-22
+Expiry: 2027-12-22
+Batch: BR-2026-05
+Location: Store 01 / Rack A-05
+Item ID: INV-000125
+Scope: Receipt
+Reference: 8527291e-6348-49c6-9054-0bb94ccdb577
+Generated: 2026-12-22T10:30:00+05:30
+
+Define and test the versioned format. Use stable keys across app languages, localise display labels, allow Hindi values, split at the first colon, normalise line endings and escape embedded newlines and backslashes consistently. Reject ambiguous duplicate keys. Bound payload size and field lengths. Preserve unknown fields safely. Never silently truncate data. Explain which fields to shorten or omit if too dense.
+
+Allow field selection, custom fields, label title, size, logo outside the code, font and layout. Distinguish fields printed visibly from those embedded in QR. Preview the actual decoded text. Default sensitive notes, personal details and prices off. Warn that anyone can read embedded data. Keep a readable name in universal templates. Clearly mark any optional ID-only mode as requiring a matching database.
+
+Provide standalone snapshot labels, linked hybrid labels and bulk item, batch and individual packet labels. Manual snapshots have a unique label ID and no implied stock link. Copies of a label retain its identity. Different tracked packets receive distinct IDs. Show quantity scope explicitly, including packet contents versus batch balance. Printing or regenerating a label never creates stock.
+
+06   IN-APP SCANNER AND BEAUTIFUL TABLES
+
+Open camera with framing guide, torch, focus, scan again and gallery picker. Provide manual ID search when camera access is denied. Pause decoding while a result is open. Debounce repeated frames. Never open scanned URLs, execute content or apply changes automatically.
+
+Design a rounded result card with item photo or clean placeholder, prominent nomenclature, item code, large quantity with unit and text status badges. Use aligned two-column tables, subtle dividers and section headings. Suggested groups follow.
+
+  Stock          Available, held, printed quantity, unit and scope
+  Batch          Batch number, received, manufactured, expiry and days left
+  Location       Store, room, rack, shelf and bin
+  Other details  Supplier, reference, custom fields and generated time
+
+Keep key values visible immediately. Collapse optional sections. Display green Available, amber Low stock, orange Expiring soon, red Expired, grey Out of stock and purple Damaged or Quarantined. Support simultaneous warnings with words and icons. Never depend on colour alone.
+
+• Matching local reference — show current local values by default and a Printed snapshot toggle. Highlight changed fields in a Field / Printed / Current table, stacked on narrow screens. Display generation time and last local update. If stock moved or split, show current allocations. Never substitute another batch by name. Offer Receive, Issue, Transfer, Edit details, Reprint and History as applicable.
+• Unknown reference, another device or standalone label — show embedded details in the same polished table with “Printed snapshot • current balance unknown”. Offer reviewed import as a draft. Check duplicates and require separate receipt confirmation to add stock. An offline phone cannot know another phone's live balance.
+• Conflicting ID or scope — flag mismatch and prevent automatic linking or overwriting. Treat every QR as untrusted. A reference alone does not authenticate a label.
+• Ordinary text or unsupported version — show safe plain text, explain the limitation and offer manual entry. Malformed data must never crash the app.
+
+07   PRINTING, REPORTS AND RECOVERY
+
+• Generate sharp PNG and printable PDF with custom millimetre dimensions, margins, spacing, copy count, A4 grids, label sheets and thermal roll presets. Preview actual size and page count. Keep at least four clear QR modules around the code, high contrast, square modules and no logo overlay. Detect clipping or excessive density. Embed suitable fonts for Hindi. Re-decode exported samples at intended print resolution.
+• Support Android Print Framework and compatible Bluetooth label printers through installed print services or a documented supported printer protocol. Request Bluetooth access only if required. Provide PDF/PNG fallback, test label and retry without posting inventory. Document verified models and pending physical tests.
+• Reports include current stock, batch/location balances, low and zero stock, upcoming and expired stock, daily receipts/issues, transfers, returns, damages, count discrepancies and full ledger. Filter by date, item, category, batch and location. Export filtered PDF and real Excel XLSX. Include units, date range and generation time. Protect spreadsheet exports against formula injection.
+• Provide XLSX import template with example, mapping, validation preview, duplicate detection, row errors and explicit confirmation. Preserve leading zeros and exact quantities. Reject unsafe formulas and malformed files. Distinguish master data from opening stock. Make repeat import safe and prevent partial writes.
+• Offer local versioned backup and restore through Android's file picker including records, history, photos, settings, templates and stable IDs. Exclude device authentication secrets. Offer password-protected backups using an established library. Explain password loss. Validate format, integrity, references, storage and schema in staging. Show counts and require confirmation before replacement. Preserve a rollback copy until reconciliation succeeds. Failed restore must leave original data intact.
+
+08   ALERTS, PRIVACY AND PERFORMANCE
+
+Use configurable expiry reminders, initially 30, 15, 7 and 1 day, plus low-stock and expired alerts. Deduplicate by record and threshold. Recalculate after transactions, date changes and restore. Use local scheduled work and in-app alerts when notification permission is denied. Avoid promising precise background delivery times.
+
+Keep records in app-private storage, exclude private inventory from automatic cloud backup, use scoped file access and avoid sensitive logs. Offer optional PIN and biometric unlock with secure platform-backed storage, retry limits and documented recovery. Hide sensitive notification details when locked. Never imply an app lock protects public QR text or exported files.
+
+Index frequent queries, page long lists, scale photo thumbnails, stream large exports and keep database, decoding and file operations off the UI thread. Measure on available hardware with 10,000 items and 50,000 movements. Record device, dataset, search responsiveness and memory issues. Never invent benchmark results.
+
+09   REQUIRED VERIFICATION
+
+Automate business logic and parser tests. Add Room migration, transaction and Compose flow tests. Record pass, fail or pending with evidence for each scenario.
+
+A. Fresh install in airplane mode. Create manual QR, export and scan it. Inventory remains empty. Decode the generated image with an independent decoder and check a second phone's ordinary QR reader when available.
+B. Receive 10 packets of 2.5 kg each at A. Issue 2 packets, transfer 3 to B. Expect A 5 packets, B 3 packets, total 8 packets or 20 kg. Reverse transfer once. Expect A 8 and B 0. Block duplicate reversal.
+C. Receive 1.25 L, issue 250 mL, expect exactly 1 L. Reject fractional Nos, invalid custom conversions, zero or negative movements and simultaneous over-issue.
+D. Scan a label printed at 25 kg after issuing 5 kg. External text remains 25 kg. Local table shows 20 kg and flags the difference. A clean second device shows only the snapshot. Repeated scanning never adds stock.
+E. Test Hindi, punctuation, multi-line values, long fields, duplicate keys, unsupported versions, unknown IDs, spoofed references, damaged codes, packet duplicate scans and mixed batches.
+F. Verify expiry today versus yesterday, missing dates, FEFO/FIFO, low-stock boundaries, held stock, return limits, partial counts and interrupted transactions.
+G. Check A4 pagination, last label alignment, PNG and PDF decoding, Hindi rendering and printer failure. Record physical printer checks separately.
+H. Test duplicate spreadsheet imports, malformed data, backup round-trip, wrong password, corrupt archive, interrupted restore, upgrade and reconciliation of every balance with the ledger. Old QR references must still resolve after restore.
+I. Test rotation, process restart, dark mode, large fonts, Hindi, TalkBack, small screens, denied permissions, low storage and offline first launch. Verify no network permission in the final merged manifest.
+J. Run focused tests while building features, then final unit tests, lint, available device tests and install/launch checks. Repair failures and rerun affected checks. Inspect the actual packaged artifact and verify its signature.
+
+10   DELIVERY CONTRACT
+
+Return the complete Android Studio project with Gradle wrapper, source, tests, migrations, dependency licenses, build commands, short user guide, sample QR PNG and A4 PDF, XLSX template, test report and concise handoff. Provide the installable APK path, version, application ID, signing type, minimum Android version and SHA-256 checksum.
+
+Use the existing authorised release signing configuration when available. Keep secrets outside source control. If release credentials are missing, provide a clearly marked installable debug APK where possible and explain the remaining release step. Never replace an existing signing key or present a debug build as production-ready.
+
+If the environment cannot build Android, finish all feasible code and checks, identify the exact missing dependency and supply reproducible build instructions. Distinguish implemented, tested and pending work. Do not call the project complete while critical stock, QR or recovery checks fail.
+
+Begin with the coordinator. Continue one role at a time until delivery or a genuine blocker.

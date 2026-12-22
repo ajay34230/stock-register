@@ -1,0 +1,59 @@
+# UI/UX blueprint
+
+Five bottom tabs: Home, Inventory, Scan (centre, emphasised), QR Maker, Reports. Settings icon in the top bar. No login or forced tutorial.
+
+## Visual rules
+
+- Material 3, deep teal primary, neutral surfaces, 16 dp grid, 20 dp card corners. Light and dark. Do not use dynamic colour, so status colours stay constant.
+- Text at least 14 sp; key quantity 32 sp or larger; targets at least 48 dp; layouts survive 200 % font size and 320 dp width.
+- Status always has icon, word and colour: green Available, amber Low stock, orange Expiring soon, red Expired, grey Out of stock, purple Damaged or Quarantined. Several may show together.
+- Two-column table rows stack label above value below 360 dp or above 1.3× font scale. Long names wrap.
+
+## Shared components
+
+`StatusBadges, KeyValueTable, SectionCard, QuantityField, DateField, PickerField, ConfirmSheet, EmptyState, ErrorBanner, LoadingBox, SearchBar, FilterChips`
+
+## Screens
+
+| Screen | Content |
+|---|---|
+| Home | Compact stat rows: items, low, zero, expiring, expired, today in/out; each opens its filtered list. Quantity per unit group. An empty database shows Add item, Scan, Make QR |
+| Inventory | Search, chips, sort, clear filters, paged item cards (available, held, badges); expand to batch → location → packet |
+| Item detail | Photo, name, code, large quantity, badges, tables; Receive, Issue, Transfer; More: quarantine, release, damage, dispose, return, count, edit, label, history, archive |
+| Item form | Name, unit, category, minimum; More details: code, precision, pack size with confirmation, photo, notes, custom fields |
+| Receive | Item, quantity + unit, date (today), location (Unassigned), expiry or Unknown; More details: supplier, reference, batch, manufactured, packet IDs, custom fields |
+| Issue | Quantity + unit, FEFO split shown at once, Change batch, recipient, reference |
+| Transfer and held-stock actions | Batch/location bucket, quantity, destination or reason |
+| Confirm sheet | From, to, quantity, resulting balance, warnings; one confirm button, disabled while posting |
+| History | Paged ledger, filters, operation detail, Reverse with reason |
+| Count | Location, list with counted / not counted, scan to count, variance review, Approve |
+| Scan | Camera with frame, torch, tap to focus, gallery, manual search. Decoding pauses while a result shows |
+| Scan result | Item card, badges, Stock / Batch / Location / Other details tables, snapshot toggle, comparison, actions |
+| QR Maker | Two large choices: Enter manually, Choose from inventory. Also templates and bulk labels |
+| Label editor | Fields with separate Print and In QR switches, title, logo, font size, size preset or custom mm, copies, start position; preview with decoded text; Export PNG, PDF, Share, Print, Save template |
+| Reports | Report list, filters, paged table, Export PDF / XLSX |
+| Settings | Language, theme, units, locations, templates, reminders, app lock, printer, backup, restore, import, reconcile, licences |
+
+## Walk-throughs
+
+1. Receive a new packet: Home → Add item (name, unit, Save and receive) → quantity → Confirm. Optional fields stay collapsed.
+2. Issue: Scan → Issue → quantity → see split → Confirm → "Issued 5 kg. 20 kg left" with View and Print label.
+3. Manual QR: QR Maker → Enter manually → name, quantity, unit → preview → Share or Print. Inventory stays empty.
+
+## States and messages
+
+Every screen covers empty, loading, invalid field, permission denied, low storage and save failure. Errors say what happened and what to do, keep the input, and offer retry. Examples: "Only 3 kg is available. Enter 3 kg or less." / "केवल 3 kg उपलब्ध है। 3 kg या कम लिखें।"
+
+## Core bilingual terms
+
+| English | Hindi |
+|---|---|
+| Home / Inventory / Scan / QR Maker / Reports | होम / स्टॉक / स्कैन / QR बनाएँ / रिपोर्ट |
+| Receive / Issue / Transfer / Return | प्राप्त करें / जारी करें / स्थानांतरण / वापसी |
+| Available / Held / Low stock / Out of stock | उपलब्ध / रोका हुआ / कम स्टॉक / स्टॉक समाप्त |
+| Expiring soon / Expired / Damaged / Quarantined | जल्द समाप्ति / अवधि समाप्त / क्षतिग्रस्त / अलग रखा |
+| Quantity / Unit / Batch / Expiry / Location | मात्रा / इकाई / बैच / समाप्ति तिथि / स्थान |
+| Printed snapshot • current balance unknown | मुद्रित जानकारी • वर्तमान स्टॉक अज्ञात |
+| Confirm / Cancel / More details / Reverse | पुष्टि करें / रद्द करें / और विवरण / उलटें |
+
+All UI text goes in `values/strings.xml` and `values-hi/strings.xml`; lint `MissingTranslation` is an error. QR keys and stored codes stay English.
