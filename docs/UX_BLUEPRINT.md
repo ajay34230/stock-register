@@ -1,6 +1,6 @@
 # UI/UX blueprint
 
-Five bottom tabs: Home, Inventory, Scan (centre, emphasised), QR Maker, Reports. Settings icon in the top bar. No login or forced tutorial.
+Six bottom tabs: Home, Inventory, Scan, QR Maker, Reports, Settings. No login or forced tutorial.
 
 ## Visual rules
 
@@ -32,7 +32,7 @@ Five bottom tabs: Home, Inventory, Scan (centre, emphasised), QR Maker, Reports.
 | QR Maker | Two large choices: Enter manually, Choose from inventory. Also templates and bulk labels |
 | Label editor | Fields with separate Print and In QR switches, title, logo, font size, size preset or custom mm, copies, start position; preview with decoded text; Export PNG, PDF, Share, Print, Save template |
 | Reports | Report list, filters, paged table, Export PDF / XLSX |
-| Settings | Language, theme, units, locations, templates, reminders, app lock, printer, backup, restore, import, reconcile, licences |
+| Settings | Language, theme, units, locations, templates, reminders, printer, backup, restore, import, reconcile, licences |
 
 ## Walk-throughs
 

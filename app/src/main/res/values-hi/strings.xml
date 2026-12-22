@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">स्टॉक रजिस्टर</string>
+    <string name="tab_home">होम</string>
+    <string name="tab_inventory">स्टॉक</string>
+    <string name="tab_scan">स्कैन</string>
+    <string name="tab_qr">QR बनाएँ</string>
+    <string name="tab_reports">रिपोर्ट</string>
+    <string name="settings">सेटिंग</string>
+    <string name="back">वापस</string>
+</resources>

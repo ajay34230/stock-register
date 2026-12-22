@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Stock Register</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_inventory">Inventory</string>
+    <string name="tab_scan">Scan</string>
+    <string name="tab_qr">QR Maker</string>
+    <string name="tab_reports">Reports</string>
+    <string name="settings">Settings</string>
+    <string name="back">Back</string>
+</resources>

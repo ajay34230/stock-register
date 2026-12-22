@@ -13,8 +13,6 @@ Package `com.stockregister.app`; debug uses suffix `.debug` and label "Stock Reg
 | UI | Compose BOM 2025.12.01, activity 1.12.4, navigation 2.9.8, lifecycle 2.10.0, paging 3.3.6, appcompat 1.7.1 | appcompat supplies in-app Hindi/English switching and FragmentActivity for biometrics |
 | Data | Room 2.8.4, coroutines 1.10.2 | |
 | Camera and QR | CameraX 1.5.2, ZXing core 3.5.3 | one Apache-2.0 library encodes and decodes, fully bundled |
-| Encrypted backup | Tink `AesGcmHkdfStreaming` | key from platform PBKDF2-HMAC-SHA256; authenticated streaming |
-| Lock | androidx.biometric 1.1.0, Android Keystore | |
 | XLSX | own small streaming writer and SAX reader | Apache POI is too heavy for Android |
 | Background work | platform `JobScheduler` | WorkManager merges `ACCESS_NETWORK_STATE` into the manifest |
 | Tests | JUnit4, Robolectric 4.16.1, compose ui-test, room-testing | JVM tests; no KVM in the build container |
@@ -31,7 +29,7 @@ qr/      QrPayload (encode/parse), QrCodec (ZXing), LabelResolver, SnapshotCompa
 print/   LabelSpec, LabelRenderer, PngExporter, PdfExporter, AndroidPrint, Tspl, EscPos, BluetoothPrinter
 report/  ReportSpec, ReportQuery, PdfTable, XlsxWriter
 port/    XlsxReader, ImportPlanner, ImportExecutor, BackupWriter, RestoreService
-sys/     Reminders (JobService), AppLock, Photos, Prefs
+sys/     Reminders (JobService), Photos, Prefs
 ui/      theme, components, nav, and one package per screen group
 ```
 
@@ -74,7 +72,7 @@ UUID TEXT primary keys. Calendar dates are ISO `yyyy-MM-dd` TEXT; instants are e
 | audit_log | at, entity, entityId, field, oldValue, newValue |
 | alert_state | recordId, kind, threshold, shownAt; PK(recordId, kind, threshold) |
 | import_log | fileSha256, rowKey UNIQUE, at |
-| setting | key PK, value (language, theme, reminder days, printer; never lock secrets) |
+| setting | key PK, value (language, theme, reminder days, printer) |
 
 Indexes: item(name), item(category), receipt(itemId, expiryDate), receipt(batch), receipt(supplier), movement(opId), movement(itemId, seq), movement(receiptId), movement(issueMovementId), stock_op(localDate, type), balance(itemId), balance(locationId), label(itemId).
 
@@ -122,8 +120,6 @@ Reconciler: recompute every bucket from `movement` and compare with `balance`. R
 ## 6. Backup and restore
 
 File: ZIP with `manifest.json` (format, schema, counts, SHA-256 per entry), `stock.db`, `photos/*`. The DB snapshot is produced by copying tables in one read transaction, so it is consistent.
-Encrypted wrapper: magic `STKBK1`, 16-byte salt, iteration count (600_000), then the Tink stream. A lost password cannot be recovered; the UI says so.
-
 Restore:
 1. Copy to staging. Enforce entry count, size, ratio and path limits. Verify hashes.
 2. Reject a newer schema. Allow only known tables; drop foreign triggers and views, then recreate ours. Let Room migrate the staged copy.
@@ -140,6 +136,5 @@ Restore:
 
 ## 8. Privacy
 
-- Only CAMERA, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED, USE_BIOMETRIC and BLUETOOTH_CONNECT (plus BLUETOOTH up to API 30). `INTERNET` and `ACCESS_NETWORK_STATE` carry `tools:node="remove"`; a test checks the merged manifest.
+- Only CAMERA, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED and BLUETOOTH_CONNECT (plus BLUETOOTH up to API 30). `INTERNET` and `ACCESS_NETWORK_STATE` carry `tools:node="remove"`; a test checks the merged manifest.
 - `allowBackup=false` with data extraction rules excluding everything. Sharing uses FileProvider on one cache folder.
-- PIN: PBKDF2 verifier wrapped by a Keystore key, in a separate preferences file outside backups. Five failures start an increasing lockout. Recovery uses the device screen lock; if none exists, clear app data and restore a backup. While enabled, set FLAG_SECURE and hide notification detail.

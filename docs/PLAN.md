@@ -9,7 +9,7 @@ P1. Architecture, schema, stock and QR rules, UX, plan, handoff.
 
 | Step | Role | Work | Done when |
 |---|---|---|---|
-| S1 | 04 Foundation | Gradle project, version catalog, wrapper, manifest, theme, five-tab navigation shell, both string files, fonts, licences | `assembleDebug` succeeds; merged manifest has no network permission |
+| S1 | 04 Foundation | Gradle project, version catalog, wrapper, manifest, theme, six-tab navigation shell, both string files, fonts, licences | `assembleDebug` succeeds; merged manifest has no network permission |
 | S2 | 05 Data | `core`, entities, DAOs, triggers, exported schema | Qty/Units tests and DAO tests pass |
 | S3 | 05 Data | StockService, Allocation, reversal, returns, counts, Reconciler | §09 B, C, F tests and concurrent over-issue test pass |
 | S4 | 06 UI | Components, Home, Inventory, item and location/unit management | Compose tests: add item, search, filters |
@@ -19,7 +19,7 @@ P1. Architecture, schema, stock and QR rules, UX, plan, handoff.
 | S8 | 08 Print | Renderer, PNG, PDF, sheets, print adapter, TSPL, ESC/POS, Bluetooth | §09 A, G files decode with two independent decoders |
 | S9 | 09 Reports | All reports, filters, PDF table, XLSX writer | openpyxl reads exact values; injection test passes |
 | S10 | 09 Portability | XLSX template and import, backup, restore, rollback | §09 H tests, including kill points in restore |
-| S11 | 10 Reliability | Reminders, app lock, permissions, storage errors | Dedup, lockout and denied-permission tests pass |
+| S11 | 10 Reliability | Reminders, permissions, storage errors | Dedup and denied-permission tests pass |
 | S12 | 11 QA (initial) | Full unit suite, lint, debug APK, defect list in STATUS.md | Results recorded honestly |
 
 Then STOP and display: "SONNET DEVELOPMENT COMPLETE. Please switch to Claude Opus and type CONTINUE."
@@ -28,7 +28,7 @@ Then STOP and display: "SONNET DEVELOPMENT COMPLETE. Please switch to Claude Opu
 
 | Step | Role | Work |
 |---|---|---|
-| O1 | 10 Audit | Review posting, restore, parser, import, manifest and lock code for defects |
+| O1 | 10 Audit | Review posting, restore, parser, import and manifest code for defects |
 | O2 | 11 QA | §09 A–J with evidence; 10,000 items / 50,000 movements benchmark; emulator run if it boots |
 | O3 | 11 QA | Fix, optimise, retest; Hindi, dark, large font, small screen screenshots |
 | O4 | 12 Release | §10 deliverables: APK, checksum, signature check, sample QR PNG, A4 PDF, XLSX template, test report, user guide, licences |

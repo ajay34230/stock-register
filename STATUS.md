@@ -1,21 +1,24 @@
 # STATUS
 
-**Phase:** 1 complete. **Waiting for:** user to switch to Sonnet and type CONTINUE. **Next action:** PLAN step S1.
+**Phase:** 2, development (Sonnet). **Next action:** PLAN step S2.
 **Current role:** Coordinator (stopped). Token usage: no counter available, tracked by step only.
 
 | ID | Step | State | Evidence |
 |---|---|---|---|
 | P1 | Planning documents | done | `docs/` |
-| S1–S12 | Development and initial testing (Sonnet) | not started | |
+| S1 | Foundation | done | `assembleDebug` OK; ManifestTest passes |
+| S2–S12 | Development and initial testing (Sonnet) | not started | |
 | O1–O4 | Audit and release (Opus) | not started | |
 
-Verification A–J: all not started. No application code exists.
+Verification A–J: all not started. App shell only.
 
 ## Decisions
 - New app "Stock Register", `com.stockregister.app`; repo held only a README.
 - Balances are cached and always checkable against an immutable ledger.
 - Expired is derived from the date, never stored.
 - JobScheduler replaces WorkManager to keep network permissions out.
+
+- User scope change: six tabs with full Settings; app lock and backup encryption dropped.
 
 ## Open issues
 - No release signing key: delivery will be a debug APK.

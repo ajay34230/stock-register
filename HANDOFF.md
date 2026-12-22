@@ -12,6 +12,11 @@
 3. Sonnet: steps S1–S12, without repeating planning. Then stop and ask for Opus.
 4. Opus: steps O1–O4.
 
+## Scope changes from the user (override the master prompt)
+- Keep it very simple, professional, with a beautiful interface.
+- Settings is a full sixth bottom tab.
+- No authorisation or security features for now: no app lock, PIN, biometrics or backup password. Offline, no-internet and data-integrity rules still apply.
+
 ## Working rules
 - One role at a time; no parallel agents. Handoffs at most 100 words.
 - Commit and push after each step to `ccr-3feefbe7-fumlhr`. No pull request unless asked.
@@ -32,6 +37,9 @@ yes | latest/bin/sdkmanager --licenses >/dev/null
 latest/bin/sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 pip install --break-system-packages openpyxl zxing-cpp opencv-python-headless pymupdf
 ```
+
+Maven Central returns 429 here. Recreate `~/.gradle/init.d/mirror.gradle` (not committed): add `https://maven-central.storage-download.googleapis.com/maven2/` to plugin and dependency repositories, and set `robolectric.dependency.repo.url` / `.id` on Test tasks.
+Fonts came from the `fonts-noto-core` apt package.
 
 ## Do not miss
 - Every stock write goes through `StockService.post`, with an `opId` made once per form.
