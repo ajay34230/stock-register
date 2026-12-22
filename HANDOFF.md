@@ -41,8 +41,16 @@ pip install --break-system-packages openpyxl zxing-cpp opencv-python-headless py
 Maven Central returns 429 here. Recreate `~/.gradle/init.d/mirror.gradle` (not committed): add `https://maven-central.storage-download.googleapis.com/maven2/` to plugin and dependency repositories, and set `robolectric.dependency.repo.url` / `.id` on Test tasks.
 Fonts came from the `fonts-noto-core` apt package.
 
+## Checks
+```
+./gradlew testDebugUnitTest lintDebug assembleDebug
+python3 -I tools/decode_check.py app/build/qr      # after the tests
+python3 -I tools/report_check.py app/build/reports-out
+```
+Screenshots from UiTest land in `app/build/screens`. New strings: `tools/strings.py` (stdin `key|English|Hindi`).
+
 ## Do not miss
-- Every stock write goes through `StockService.post`, with an `opId` made once per form.
+- Every stock write goes through `StockService`, with an `opId` made once per form.
 - Compare balances inside the transaction, not only on screen.
 - `Qty` is a Long at scale 6; no Double anywhere.
 - Every new string needs English and Hindi.

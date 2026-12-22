@@ -146,6 +146,7 @@ fun LabelEditor(route: String) {
     val exported = stringResource(R.string.done_exported)
     val printFailed = stringResource(R.string.err_print)
     val sent = stringResource(R.string.sent_printer)
+    val saveFailed = stringResource(R.string.err_save)
 
     suspend fun keepRecord() {
         if (manual && payload != null) graph.labels.saveSnapshot(manualId, payload)
@@ -160,7 +161,7 @@ fun LabelEditor(route: String) {
                 }
             }
             keepRecord()
-        }.onSuccess { graph.message.value = exported }.onFailure { graph.message.value = context.getString(R.string.err_save) }
+        }.onSuccess { graph.message.value = exported }.onFailure { graph.message.value = saveFailed }
     }
     val savePng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { it?.let { uri -> export(uri, false) } }
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { it?.let { uri -> export(uri, true) } }

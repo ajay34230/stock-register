@@ -103,7 +103,6 @@
     <string name="unknown">अज्ञात</string>
     <string name="select_item">वस्तु चुनें</string>
     <string name="new_location">नया स्थान</string>
-    <string name="pick_date">तिथि चुनें</string>
     <string name="warn_expired">यह माल पहले ही अवधि समाप्त है। इसे जारी नहीं किया जा सकेगा।</string>
     <string name="warn_batch">इस बैच की पिछली प्राप्ति में तिथियाँ अलग थीं। लेबल जाँचें।</string>
     <string name="warn_open_packet">इससे बंद पैकेट खुलेगा।</string>
@@ -144,7 +143,6 @@
     <string name="tbl_stock">स्टॉक</string>
     <string name="tbl_batches">बैच और स्थान</string>
     <string name="tbl_details">विवरण</string>
-    <string name="tbl_packets">पैकेट</string>
     <string name="tbl_min">कम स्टॉक सीमा</string>
     <string name="tbl_next_expiry">अगली समाप्ति</string>
     <string name="packets_full">%1$s पैकेट</string>
