@@ -1,0 +1,169 @@
+package com.stockregister.app
+
+import com.stockregister.app.data.*
+import com.stockregister.app.stock.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
+
+@RunWith(RobolectricTestRunner::class)
+class StockTest {
+    private val f = Fixture()
+    @After fun close() = f.db.close()
+
+    private fun checkLedger() = runBlocking { assertEquals(0, Reconciler.mismatches(f.db)) }
+    private fun rejected(r: PostResult) = (r as PostResult.Rejected).error
+
+    private fun portionsAt(item: String, location: String, amount: String) =
+        Allocation.split(f.rows(item).filter { it.balance.locationId == location }, f.q(amount))!!
+
+    @Test fun scenarioB_packetsIssueTransferReverse() = runBlocking {
+        val item = f.item(pack = "2.5"); val a = f.location("A"); val b = f.location("B")
+        f.receive(item, "10", "Packet", a)
+        assertEquals(f.q("25"), f.total(item))
+        val issue = Allocation.splitPackets(Allocation.eligible(f.rows(item), f.clock.date), f.q("2"))!!
+        assertTrue(f.stock.move(f.id(), MoveRequest(OpType.ISSUE, item, issue, "Packet")) is PostResult.Posted)
+        val transfer = f.id()
+        f.stock.move(transfer, MoveRequest(OpType.TRANSFER, item, portionsAt(item, a, "7.5"), "Packet", toLocationId = b))
+        assertEquals(f.q("12.5"), f.total(item, a)); assertEquals(f.q("7.5"), f.total(item, b)); assertEquals(f.q("20"), f.total(item))
+        assertTrue(f.stock.reverse(f.id(), transfer, "wrong rack") is PostResult.Posted)
+        assertEquals(f.q("20"), f.total(item, a)); assertEquals(0L, f.total(item, b))
+        assertEquals(StockError.AlreadyReversed, rejected(f.stock.reverse(f.id(), transfer, "again")))
+        checkLedger()
+    }
+
+    @Test fun scenarioC_exactVolumesAndRejections() = runBlocking {
+        val oil = f.item("Oil", "L"); val nos = f.item("Soap", "Nos")
+        f.receive(oil, "1.25", "L")
+        assertTrue(f.issue(oil, "0.25", "mL") is PostResult.Posted)
+        assertEquals(f.q("1"), f.total(oil))
+        assertEquals(StockError.TooPrecise, rejected(f.receive(nos, "1.5", "Nos")))
+        assertEquals(StockError.NoConversion, rejected(f.receive(nos, "1", "kg")))
+        assertEquals(StockError.NoConversion, rejected(f.receive(oil, "1", "Packet")))
+        assertEquals(StockError.InvalidQuantity, rejected(f.receive(nos, "0", "Nos")))
+        checkLedger()
+    }
+
+    @Test fun simultaneousOverIssueCannotGoNegative() = runBlocking {
+        val item = f.item(); f.receive(item, "5", "kg")
+        val portions = Allocation.split(f.rows(item), f.q("4"))!!
+        val results = listOf(1, 2).map { async { f.stock.move(f.id(), MoveRequest(OpType.ISSUE, item, portions, "kg")) } }.awaitAll()
+        assertEquals(1, results.count { it is PostResult.Posted })
+        assertEquals(1, results.count { it is PostResult.Stale })
+        assertEquals(f.q("1"), f.total(item))
+        checkLedger()
+    }
+
+    @Test fun doubleSubmitPostsOnce() = runBlocking {
+        val item = f.item(); f.receive(item, "5", "kg")
+        val op = f.id()
+        assertTrue(f.issue(item, "1", "kg", op) is PostResult.Posted)
+        assertTrue(f.issue(item, "1", "kg", op) is PostResult.AlreadyPosted)
+        assertEquals(f.q("4"), f.total(item))
+    }
+
+    @Test fun expiryBoundaryAndFefo() {
+        val item = f.item()
+        f.receive(item, "1", "kg", batch = "none")
+        f.receive(item, "1", "kg", batch = "later", expiry = "2027-01-10")
+        f.receive(item, "1", "kg", batch = "today", expiry = "2026-12-22")
+        f.receive(item, "1", "kg", batch = "yesterday", expiry = "2026-12-21")
+        val order = Allocation.eligible(f.rows(item), f.clock.date).map { it.batch }
+        assertEquals(listOf("today", "later", "none"), order)
+        val s = f.summary(item)
+        assertEquals(f.q("3"), s.availableMicro); assertEquals(f.q("1"), s.expiredMicro); assertEquals(f.q("1"), s.heldMicro)
+        f.clock.date = LocalDate.parse("2026-12-23")
+        assertEquals(f.q("2"), f.summary(item).availableMicro)
+    }
+
+    @Test fun expiredAndHeldStockCannotBeIssuedNormally() = runBlocking {
+        val item = f.item(); f.receive(item, "2", "kg", expiry = "2026-12-01")
+        val row = f.rows(item).single()
+        val portion = listOf(Portion(Allocation.bucketOf(row), f.q("1")))
+        assertEquals(StockError.Expired, rejected(f.stock.move(f.id(), MoveRequest(OpType.ISSUE, item, portion, "kg"))))
+        assertTrue(f.stock.move(f.id(), MoveRequest(OpType.DISPOSE, item, portion, "kg", reason = "expired")) is PostResult.Posted)
+        assertEquals(StockError.ExpiryBeforeMfg, rejected(f.stock.receive(f.id(),
+            ReceiveRequest(item, f.q("1"), "kg", UNASSIGNED_LOCATION_ID, "2026-12-22", mfgDate = "2026-02-01", expiryDate = "2026-01-01"))))
+        checkLedger()
+    }
+
+    @Test fun returnsAreLimitedAndQuarantined() = runBlocking {
+        val item = f.item(); f.receive(item, "10", "kg")
+        val issueOp = f.id(); f.issue(item, "4", "kg", issueOp)
+        val line = f.db.stock().movements(issueOp).single()
+        suspend fun giveBack(amount: String) =
+            f.stock.returnIssued(f.id(), ReturnRequest(line.id, f.q(amount), "kg", UNASSIGNED_LOCATION_ID))
+        assertEquals(StockError.ReturnTooLarge(f.q("4")), rejected(giveBack("5")))
+        assertTrue(giveBack("3") is PostResult.Posted)
+        assertEquals(StockError.ReturnTooLarge(f.q("1")), rejected(giveBack("2")))
+        assertEquals(f.q("6"), f.summary(item).availableMicro)
+        assertEquals(f.q("9"), f.summary(item).onHandMicro)
+        assertEquals(StockError.HasReturns, rejected(f.stock.reverse(f.id(), issueOp, "x")))
+        val held = f.rows(item).single { it.balance.status == StockStatus.QUARANTINE }
+        f.stock.move(f.id(), MoveRequest(OpType.RELEASE, item, listOf(Portion(Allocation.bucketOf(held), f.q("3"))), "kg", reason = "inspected"))
+        assertEquals(f.q("9"), f.summary(item).availableMicro)
+        checkLedger()
+    }
+
+    @Test fun reversalCannotBreakLaterStock() = runBlocking {
+        val item = f.item()
+        val op = f.id()
+        f.stock.receive(op, ReceiveRequest(item, f.q("5"), "kg", UNASSIGNED_LOCATION_ID, "2026-12-22"))
+        f.issue(item, "1", "kg")
+        assertEquals(StockError.StockMovedSince, rejected(f.stock.reverse(f.id(), op, "mistake")))
+        assertEquals(f.q("4"), f.total(item))
+        checkLedger()
+    }
+
+    @Test fun lowStockBoundary() {
+        val item = f.item(min = "5"); f.receive(item, "6", "kg")
+        assertFalse(f.summary(item).isLow)
+        f.issue(item, "1", "kg"); assertTrue(f.summary(item).isLow)
+        f.issue(item, "5", "kg"); assertTrue(f.summary(item).isZero); assertFalse(f.summary(item).isLow)
+    }
+
+    @Test fun packetSerialsStayDistinct() {
+        val item = f.item(pack = "2.5")
+        assertTrue(f.receive(item, "2", "Packet", serials = listOf("P1", "P2")) is PostResult.Posted)
+        assertEquals(2, f.rows(item).size)
+        assertEquals(StockError.DuplicatePacket, rejected(f.receive(item, "1", "Packet", serials = listOf("p1"))))
+        assertEquals(StockError.PacketMismatch, rejected(f.receive(item, "3", "Packet", serials = listOf("P9"))))
+        checkLedger()
+    }
+
+    @Test fun countKeepsUncountedApartFromZeroAndRechecks() = runBlocking {
+        val item = f.item()
+        f.receive(item, "5", "kg", batch = "a"); f.receive(item, "3", "kg", batch = "b")
+        val session = f.counts.start(UNASSIGNED_LOCATION_ID)
+        suspend fun line(expected: String) = f.db.counts().lines(session).single { it.expectedMicro == f.q(expected) }
+        f.counts.setCounted(line("5"), 0L)
+        f.issue(item, "1", "kg")
+        f.counts.setCounted(line("3"), f.q("3"))
+        assertEquals(CountResult.Refreshed, f.counts.approve(session, f.id(), "count"))
+        assertEquals(f.q("7"), f.total(item))
+        val result = f.counts.approve(session, f.id(), "count")
+        assertTrue(result is CountResult.Posted)
+        assertEquals(CountResult.NotDraft, f.counts.approve(session, f.id(), "count"))
+        checkLedger()
+    }
+
+    @Test fun ledgerRowsCannotBeChanged() = runBlocking {
+        val item = f.item(); f.receive(item, "1", "kg")
+        listOf("UPDATE movement SET qtyMicro = 5", "DELETE FROM movement", "DELETE FROM stock_op").forEach { sql ->
+            assertTrue(sql, runCatching { f.db.openHelper.writableDatabase.execSQL(sql) }.isFailure)
+        }
+    }
+
+    @Test fun usedItemKeepsUnitAndEditsAreAudited() = runBlocking {
+        val item = f.item(); f.receive(item, "1", "kg")
+        assertEquals(MasterResult.Failed(MasterError.UNIT_LOCKED), f.master.saveItem(ItemDraft("Rice", baseUnit = "g"), item))
+        f.master.saveItem(ItemDraft("Rice", baseUnit = "kg"), item)
+        assertTrue(f.db.master().audit(item).any { it.field == "name" })
+    }
+}

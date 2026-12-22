@@ -1,13 +1,14 @@
 # STATUS
 
-**Phase:** 2, development (Sonnet). **Next action:** PLAN step S2.
+**Phase:** 2, development (Sonnet). **Next action:** PLAN step S4.
 **Current role:** Coordinator (stopped). Token usage: no counter available, tracked by step only.
 
 | ID | Step | State | Evidence |
 |---|---|---|---|
 | P1 | Planning documents | done | `docs/` |
 | S1 | Foundation | done | `assembleDebug` OK; ManifestTest passes |
-| S2–S12 | Development and initial testing (Sonnet) | not started | |
+| S2, S3 | Data and stock service | done | 17 unit tests pass, incl. §09 B, C, F and concurrent over-issue |
+| S4–S12 | Development and initial testing (Sonnet) | not started | |
 | O1–O4 | Audit and release (Opus) | not started | |
 
 Verification A–J: all not started. App shell only.

@@ -1,0 +1,65 @@
+package com.stockregister.app.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.stockregister.app.core.Units
+import java.util.UUID
+
+@Database(
+    version = AppDatabase.VERSION,
+    exportSchema = true,
+    entities = [
+        Item::class, Location::class, UnitEntity::class, Receipt::class, Packet::class, StockOp::class,
+        Movement::class, Balance::class, CountSession::class, CountLine::class, Label::class, Template::class,
+        AuditLog::class, AlertState::class, ImportLog::class, Setting::class,
+    ],
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun items(): ItemDao
+    abstract fun master(): MasterDao
+    abstract fun stock(): StockDao
+    abstract fun counts(): CountDao
+    abstract fun labels(): LabelDao
+
+    companion object {
+        const val VERSION = 1
+        const val NAME = "stock.db"
+
+        /** The ledger is append-only; corrections are new reversal entries. */
+        val TRIGGERS = listOf("movement", "stock_op").flatMap { table ->
+            listOf("UPDATE", "DELETE").map { verb ->
+                "CREATE TRIGGER IF NOT EXISTS ${table}_no_${verb.lowercase()} BEFORE $verb ON $table " +
+                    "BEGIN SELECT RAISE(ABORT, 'ledger is immutable'); END"
+            }
+        }
+
+        private val callback = object : Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "INSERT INTO location (id, name, store, room, rack, shelf, bin, archived) VALUES (?, 'Unassigned', '', '', '', '', '', 0)",
+                    arrayOf(UNASSIGNED_LOCATION_ID),
+                )
+                Units.builtins.forEach {
+                    db.execSQL(
+                        "INSERT INTO unit (id, code, dimension, allowsDecimal, builtIn) VALUES (?, ?, ?, ?, 1)",
+                        arrayOf<Any>(UUID.nameUUIDFromBytes(it.code.toByteArray()).toString(), it.code, it.dimension.name, if (it.allowsDecimal) 1 else 0),
+                    )
+                }
+            }
+
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                TRIGGERS.forEach(db::execSQL)
+            }
+        }
+
+        // No destructive migration is ever configured: an upgrade without a migration must fail, not erase.
+        fun build(context: Context, name: String = NAME): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, name).addCallback(callback).build()
+
+        fun inMemory(context: Context): AppDatabase =
+            Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).addCallback(callback).build()
+    }
+}
