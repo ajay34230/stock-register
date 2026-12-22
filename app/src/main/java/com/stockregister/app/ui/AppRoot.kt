@@ -5,7 +5,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -24,7 +23,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.navArgument
 import com.stockregister.app.AppGraph
 import com.stockregister.app.data.OpType
+import com.stockregister.app.report.ReportType
 import com.stockregister.app.ui.count.CountHome
+import com.stockregister.app.ui.reports.ReportScreen
+import com.stockregister.app.ui.reports.ReportsHome
 import com.stockregister.app.ui.count.CountScreen
 import com.stockregister.app.ui.qr.LabelEditor
 import com.stockregister.app.ui.qr.QrHome
@@ -102,7 +104,8 @@ fun AppRoot(graph: AppGraph, onNavReady: (NavHostController) -> Unit = {}) {
                 composable(Tab.INVENTORY.route) { InventoryScreen() }
                 composable(Tab.SCAN.route) { ScanScreen() }
                 composable(Tab.QR.route) { QrHome() }
-                composable(Tab.REPORTS.route) { Placeholder(Tab.REPORTS) }
+                composable(Tab.REPORTS.route) { ReportsHome() }
+                composable("report/{type}") { ReportScreen(ReportType.valueOf(it.arguments!!.getString("type")!!)) }
                 composable(Tab.SETTINGS.route) { SettingsScreen() }
                 composable("item/{id}") { ItemScreen(it.arguments!!.getString("id")!!) }
                 composable(
@@ -123,13 +126,5 @@ fun AppRoot(graph: AppGraph, onNavReady: (NavHostController) -> Unit = {}) {
                 composable("licences") { LicencesScreen() }
             }
         }
-    }
-}
-
-/** Temporary body until each screen step (S4 to S10) replaces its route. */
-@Composable
-private fun Placeholder(tab: Tab) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(stringResource(tab.label), style = MaterialTheme.typography.headlineSmall)
     }
 }

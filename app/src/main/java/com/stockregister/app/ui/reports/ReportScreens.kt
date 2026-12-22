@@ -1,0 +1,130 @@
+package com.stockregister.app.ui.reports
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.stockregister.app.R
+import com.stockregister.app.core.Qty
+import com.stockregister.app.data.Item
+import com.stockregister.app.print.Output
+import com.stockregister.app.report.*
+import com.stockregister.app.ui.*
+import com.stockregister.app.ui.components.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.OutputStream
+
+private const val XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+private const val SHOWN = 100
+
+fun writeXlsx(out: OutputStream, table: Table) = XlsxWriter.write(
+    out, listOf(XlsxWriter.Sheet(table.title.replace(Regex("""[\[\]:*?/\\]"""), " "), table.columns.map { it.title }, table.rows.asSequence())),
+)
+
+@Composable
+fun ReportsHome() {
+    val nav = LocalNav.current
+    Page(stringResource(R.string.tab_reports)) {
+        ReportType.entries.forEach { type ->
+            Card({ nav.navigate("report/${type.name}") }, Modifier.fillMaxWidth().testTag("report_${type.name}"),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                Text(stringResource(type.title), Modifier.padding(18.dp), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+@Composable
+fun ReportScreen(type: ReportType) {
+    val graph = LocalGraph.current
+    val nav = LocalNav.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var from by rememberSaveable { mutableStateOf("") }
+    var to by rememberSaveable { mutableStateOf("") }
+    var itemId by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("") }
+    var batch by rememberSaveable { mutableStateOf("") }
+    var location by rememberSaveable { mutableStateOf("") }
+    var open by rememberSaveable { mutableStateOf(false) }
+
+    val items by produceState(emptyList<Item>()) { value = graph.db.items().all() }
+    val categories by remember { graph.db.items().categories() }.collectAsState(emptyList())
+    val locations by remember { graph.db.master().locations() }.collectAsState(emptyList())
+    val batches by produceState(emptyList<String>()) {
+        value = graph.db.stock().allStock().map { it.batch }.filter { it.isNotEmpty() }.distinct().sorted()
+    }
+    val filter = ReportFilter(from, to, itemId, category, batch, location)
+    val table by produceState<Table?>(null, filter) {
+        value = Reports(graph.db, context).build(type, filter, graph.today(), graph.soon())
+    }
+
+    val saved = stringResource(R.string.done_exported)
+    val failed = stringResource(R.string.err_save)
+
+    fun write(out: OutputStream, pdf: Boolean) = if (pdf) PdfTable.write(out, table!!) else writeXlsx(out, table!!)
+    fun export(uri: android.net.Uri?, pdf: Boolean) {
+        if (uri == null || table == null) return
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)!!.use { write(it, pdf) } } }
+                .onSuccess { graph.message.value = saved }.onFailure { graph.message.value = failed }
+        }
+    }
+    fun share(pdf: Boolean) = scope.launch {
+        runCatching {
+            val file = withContext(Dispatchers.IO) {
+                Output.shareFile(context, "${type.name.lowercase()}.${if (pdf) "pdf" else "xlsx"}").also { f -> f.outputStream().use { write(it, pdf) } }
+            }
+            Output.share(context, file, if (pdf) "application/pdf" else XLSX_MIME)
+        }.onFailure { graph.message.value = failed }
+    }
+    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { export(it, true) }
+    val saveXlsx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(XLSX_MIME)) { export(it, false) }
+
+    Page(stringResource(type.title), onBack = { nav.popBackStack() }) {
+        TextButton({ open = !open }, Modifier.testTag("filters")) { Text(stringResource(R.string.filters)) }
+        if (open) {
+            if (type.dated) {
+                DateField(stringResource(R.string.date_from), from, { from = it })
+                DateField(stringResource(R.string.date_to), to, { to = it })
+            }
+            Picker(stringResource(R.string.field_item), listOf("" to stringResource(R.string.all_items)) + items.map { it.id to it.name }, itemId, { itemId = it })
+            Picker(stringResource(R.string.field_category), listOf("" to stringResource(R.string.all_categories)) + categories.map { it to it }, category, { category = it })
+            Picker(stringResource(R.string.field_batch), listOf("" to stringResource(R.string.all_batches)) + batches.map { it to it }, batch, { batch = it })
+            Picker(stringResource(R.string.field_location), listOf("" to stringResource(R.string.all_locations)) + locations.map { it.id to it.name }, location, { location = it })
+            if (filter != ReportFilter()) TextButton({ from = ""; to = ""; itemId = ""; category = ""; batch = ""; location = "" }) {
+                Text(stringResource(R.string.clear_filters))
+            }
+        }
+        val current = table ?: return@Page Empty(stringResource(R.string.loading))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton({ savePdf.launch("${type.name.lowercase()}.pdf") }, Modifier.weight(1f)) { Text(stringResource(R.string.export_pdf)) }
+            FilledTonalButton({ saveXlsx.launch("${type.name.lowercase()}.xlsx") }, Modifier.weight(1f)) { Text(stringResource(R.string.export_xlsx)) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton({ share(true) }, Modifier.weight(1f)) { Text(stringResource(R.string.share_pdf)) }
+            OutlinedButton({ share(false) }, Modifier.weight(1f)) { Text(stringResource(R.string.share_xlsx)) }
+        }
+        current.subtitle.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+        if (current.rows.isEmpty()) Empty(stringResource(R.string.report_empty))
+        if (current.rows.size > SHOWN) Text(stringResource(R.string.report_more, SHOWN, current.rows.size))
+        current.rows.take(SHOWN).forEach { row ->
+            SectionCard {
+                row.forEachIndexed { i, cell ->
+                    val value = when (cell) { is Cell.Text -> cell.value; is Cell.Number -> Qty.format(cell.micro) }
+                    if (value.isNotEmpty()) KeyValue(current.columns[i].title, value)
+                }
+            }
+        }
+    }
+}
