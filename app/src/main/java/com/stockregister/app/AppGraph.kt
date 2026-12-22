@@ -4,6 +4,8 @@ import android.content.Context
 import com.stockregister.app.core.AppClock
 import com.stockregister.app.data.AppDatabase
 import com.stockregister.app.data.MasterRepository
+import com.stockregister.app.print.LabelRenderer
+import com.stockregister.app.qr.Labels
 import com.stockregister.app.stock.CountService
 import com.stockregister.app.stock.StockService
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +18,8 @@ class AppGraph(val context: Context, val db: AppDatabase, val clock: AppClock = 
     val master = MasterRepository(db, clock)
     val stock = StockService(db, clock)
     val counts = CountService(db, stock, clock)
+    val labels = Labels(db, clock)
+    val renderer by lazy { LabelRenderer(context) }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** Lets Home open the inventory list already filtered. */
