@@ -21,8 +21,14 @@ class StockService(private val db: AppDatabase, private val clock: AppClock = Ap
 
     suspend fun receive(opId: String, request: ReceiveRequest): PostResult = post(opId) { receiveInside(opId, request) }
 
-    /** Must run inside a transaction; used directly by the spreadsheet import. */
-    suspend fun receiveInside(opId: String, r: ReceiveRequest): PostResult {
+    /** For the spreadsheet import, inside its transaction. A rejection is returned; the caller must then roll back. */
+    suspend fun receiveForImport(opId: String, r: ReceiveRequest): PostResult = try {
+        receiveInside(opId, r)
+    } catch (e: Abort) {
+        e.result
+    }
+
+    private suspend fun receiveInside(opId: String, r: ReceiveRequest): PostResult {
         val item = db.items().get(r.itemId) ?: reject(StockError.NotFound)
         if (item.archived) reject(StockError.NotAllowed)
         if (db.master().location(r.locationId) == null) reject(StockError.NotFound)

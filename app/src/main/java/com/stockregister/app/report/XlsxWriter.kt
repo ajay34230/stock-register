@@ -65,7 +65,8 @@ object XlsxWriter {
             entry("xl/worksheets/sheet${index + 1}.xml") {
                 write("$xml<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">")
                 write("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" state=\"frozen\"/></sheetView></sheetViews>")
-                write("<cols><col min=\"1\" max=\"${sheet.header.size.coerceAtLeast(1)}\" width=\"18\" customWidth=\"1\"/></cols><sheetData>")
+                // Columns default to text so typed codes keep leading zeros and quantities stay exact.
+                write("<cols><col min=\"1\" max=\"${sheet.header.size.coerceAtLeast(1)}\" width=\"18\" style=\"2\" customWidth=\"1\"/></cols><sheetData>")
                 fun text(value: String, style: Int) =
                     write("<c t=\"inlineStr\" s=\"$style\"><is><t xml:space=\"preserve\">${escape(value)}</t></is></c>")
                 write("<row>")
