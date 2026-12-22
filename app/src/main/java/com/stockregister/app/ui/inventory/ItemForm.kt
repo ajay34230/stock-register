@@ -26,7 +26,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ItemForm(itemId: String?) {
+/** [seedName] and [seedUnit] prefill a draft made from a scanned label. */
+fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null) {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val context = LocalContext.current
@@ -34,8 +35,9 @@ fun ItemForm(itemId: String?) {
     val scope = rememberCoroutineScope()
 
     var loaded by rememberSaveable { mutableStateOf(false) }
-    var name by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(seedName.orEmpty()) }
     var unit by rememberSaveable { mutableStateOf("Nos") }
+    var seeded by rememberSaveable { mutableStateOf(false) }
     var category by rememberSaveable { mutableStateOf("") }
     var minimum by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
@@ -61,6 +63,11 @@ fun ItemForm(itemId: String?) {
             notes = it.notes; photo = it.photo; custom = readCustom(it.customJson).flatMap { p -> listOf(p.first, p.second) }
         }
         loaded = true
+    }
+    LaunchedEffect(seedUnit) {
+        if (seeded || seedUnit.isNullOrEmpty()) return@LaunchedEffect
+        graph.db.master().unit(seedUnit)?.let { unit = it.code }
+        seeded = true
     }
     LaunchedEffect(name) {
         duplicate = name.isNotBlank() && graph.db.items().byName(name.trim()).any { it.id != itemId }

@@ -26,6 +26,11 @@ import com.stockregister.app.AppGraph
 import com.stockregister.app.data.OpType
 import com.stockregister.app.ui.count.CountHome
 import com.stockregister.app.ui.count.CountScreen
+import com.stockregister.app.ui.qr.LabelEditor
+import com.stockregister.app.ui.qr.QrHome
+import com.stockregister.app.ui.qr.TargetScreen
+import com.stockregister.app.ui.scan.ResultScreen
+import com.stockregister.app.ui.scan.ScanScreen
 import com.stockregister.app.ui.history.HistoryScreen
 import com.stockregister.app.ui.history.OpScreen
 import com.stockregister.app.ui.home.HomeScreen
@@ -57,8 +62,9 @@ fun NavHostController.openTab(tab: Tab) = navigate(tab.route) {
 }
 
 @Composable
-fun AppRoot(graph: AppGraph) {
+fun AppRoot(graph: AppGraph, onNavReady: (NavHostController) -> Unit = {}) {
     val nav = rememberNavController()
+    LaunchedEffect(nav) { onNavReady(nav) }
     val entry by nav.currentBackStackEntryAsState()
     val current = entry?.destination?.route
     val snackbar = remember { SnackbarHostState() }
@@ -94,12 +100,18 @@ fun AppRoot(graph: AppGraph) {
             NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.padding(padding)) {
                 composable(Tab.HOME.route) { HomeScreen() }
                 composable(Tab.INVENTORY.route) { InventoryScreen() }
-                composable(Tab.SCAN.route) { Placeholder(Tab.SCAN) }
-                composable(Tab.QR.route) { Placeholder(Tab.QR) }
+                composable(Tab.SCAN.route) { ScanScreen() }
+                composable(Tab.QR.route) { QrHome() }
                 composable(Tab.REPORTS.route) { Placeholder(Tab.REPORTS) }
                 composable(Tab.SETTINGS.route) { SettingsScreen() }
                 composable("item/{id}") { ItemScreen(it.arguments!!.getString("id")!!) }
-                composable("itemForm?id={id}", listOf(navArgument("id") { nullable = true })) { ItemForm(it.arguments?.getString("id")) }
+                composable(
+                    "itemForm?id={id}&name={name}&unit={unit}",
+                    listOf("id", "name", "unit").map { name -> navArgument(name) { nullable = true } },
+                ) { ItemForm(it.arguments?.getString("id"), it.arguments?.getString("name"), it.arguments?.getString("unit")) }
+                composable("result") { ResultScreen() }
+                composable("targets/{id}") { TargetScreen(it.arguments!!.getString("id")!!) }
+                composable("editor/{route}") { LabelEditor(it.arguments!!.getString("route")!!) }
                 composable("receive?item={item}", listOf(navArgument("item") { nullable = true })) { ReceiveScreen(it.arguments?.getString("item")) }
                 composable("move/{type}/{id}") { MoveScreen(OpType.valueOf(it.arguments!!.getString("type")!!), it.arguments!!.getString("id")!!) }
                 composable("history?item={item}", listOf(navArgument("item") { defaultValue = "" })) { HistoryScreen(it.arguments?.getString("item").orEmpty()) }

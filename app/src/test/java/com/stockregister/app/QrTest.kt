@@ -118,6 +118,18 @@ Generated: 2026-12-22T10:30:00+05:30"""
         assertEquals(4, SheetLayout.pages(SheetLayout.place(label, SheetSpec(page = null, copies = 4))))
     }
 
+    /** A4 sheets and a thermal roll, checked page by page by tools/decode_check.py. */
+    @Test fun pdfSheetsHoldEveryCopy() {
+        val dir = File("build/qr").apply { mkdirs() }
+        for ((name, sheet) in listOf("a4" to SheetSpec(marginMm = 7f, gapMm = 2.5f, copies = 25, startPosition = 2), "roll" to SheetSpec(page = null, copies = 3))) {
+            val file = File(dir, "$name.pdf")
+            file.outputStream().use { Output.writePdf(renderer, listOf(spec(example, 63.5f, 38.1f)), sheet, it) }
+            File(dir, "$name.txt").writeText("${sheet.copies}\n=====\n$example")
+            val tail = file.readBytes().takeLast(8).toByteArray().decodeToString()
+            assertTrue(tail, tail.contains("%%EOF"))
+        }
+    }
+
     @Test fun printerCommandsCarryTheRaster() {
         val raster = Raster(9, 1, BooleanArray(9) { it == 0 || it == 8 })
         assertArrayEquals(byteArrayOf(0x80.toByte(), 0x80.toByte()), raster.packed(false))

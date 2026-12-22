@@ -26,7 +26,7 @@ core/    Qty, Units, Dates, Outcome/StockError (pure Kotlin)
 data/    entities, DAOs, AppDatabase, Migrations, triggers, Repository
 stock/   StockService (the only writer of ledger and balances), Allocation, CountService, Reconciler
 qr/      QrPayload (encode/parse), QrCodec (ZXing), LabelResolver, SnapshotCompare
-print/   LabelSpec, LabelRenderer, PngExporter, PdfExporter, AndroidPrint, Tspl, EscPos, BluetoothPrinter
+print/   LabelSpec, LabelRenderer, ImagePdf, Output (PDF, share, print), PrinterCommands, BluetoothPrinter
 report/  ReportSpec, ReportQuery, PdfTable, XlsxWriter
 port/    XlsxReader, ImportPlanner, ImportExecutor, BackupWriter, RestoreService
 sys/     Reminders (JobService), Photos, Prefs
@@ -116,6 +116,8 @@ Metadata: editing a receipt or item writes `audit_log`. Quantity, base unit and 
 Counts: snapshot expected values and the current `seq`. On approval, any later movement touching a counted bucket forces a refresh. Uncounted lines post nothing; a counted zero posts the full variance. A packet scanned twice is ignored with a notice.
 
 Reconciler: recompute every bucket from `movement` and compare with `balance`. Run after restore, after migration and from Settings.
+
+PDF files are written by `ImagePdf` from full-page greyscale images (labels 300 dpi), not by `PdfDocument`: identical to the PNG on every phone and decodable in JVM tests. PDF text is therefore not selectable.
 
 ## 6. Backup and restore
 

@@ -2,7 +2,9 @@ package com.stockregister.app.print
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.pdf.PdfDocument
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -18,6 +20,7 @@ import java.io.OutputStream
 
 object Output {
     private const val PT_PER_MM = 72f / 25.4f
+    private const val DPI = 300f
 
     fun writePdf(renderer: LabelRenderer, labels: List<LabelSpec>, sheet: SheetSpec, out: OutputStream) {
         val first = labels.first()
@@ -27,19 +30,21 @@ object Output {
         require(places.isNotEmpty()) { "Label does not fit the page" }
         val pageW = sheet.page?.first ?: first.widthMm
         val pageH = sheet.page?.second ?: first.heightMm
-        val document = PdfDocument()
+        val perMm = DPI / 25.4f
+        val bitmap = Bitmap.createBitmap((pageW * perMm).toInt(), (pageH * perMm).toInt(), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val pdf = ImagePdf(out)
         try {
             for (number in 0 until SheetLayout.pages(places)) {
-                val info = PdfDocument.PageInfo.Builder((pageW * PT_PER_MM).toInt(), (pageH * PT_PER_MM).toInt(), number + 1).create()
-                val page = document.startPage(info)
+                bitmap.eraseColor(Color.WHITE)
                 places.forEachIndexed { i, p ->
-                    if (p.page == number) renderer.draw(page.canvas, all[i], PT_PER_MM, p.xMm, p.yMm)
+                    if (p.page == number) renderer.draw(canvas, all[i], perMm, p.xMm, p.yMm)
                 }
-                document.finishPage(page)
+                pdf.addPage(pageW * PT_PER_MM, pageH * PT_PER_MM, bitmap)
             }
-            document.writeTo(out)
+            pdf.finish()
         } finally {
-            document.close()
+            bitmap.recycle()
         }
     }
 

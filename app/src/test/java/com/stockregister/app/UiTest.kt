@@ -116,4 +116,37 @@ class UiTest {
         start(dark = true)
         await(hasTestTag("stat_LOW")); shot("08-home-dark")
     }
+
+    @Test fun manualLabelPreviewsItsTextAndAddsNoStock() {
+        start()
+        tap("tab_qr"); shot("09-qr-home"); tap("qr_manual")
+        type("field_Nomenclature", "Basmati Rice")
+        type("field_Quantity", "25")
+        type("field_Unit", "kg")
+        await(hasTestTag("preview"))
+        rule.waitUntil(10_000) {
+            rule.onAllNodes(hasTestTag("decoded") and hasText("Quantity: 25", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("print").performScrollTo().assertIsEnabled()
+        rule.onNodeWithTag("preview").performScrollTo(); shot("10-label-editor")
+        assertEquals(0, kotlinx.coroutines.runBlocking { f.db.items().all().size })
+    }
+
+    @Test fun scannedLabelShowsCurrentStockBesidePrintedAndChangesNothing() {
+        val item = f.item("Basmati Rice"); f.receive(item, "25", "kg", batch = "BR-1", expiry = "2027-12-22")
+        val payload = kotlinx.coroutines.runBlocking {
+            val receipt = f.db.stock().receipts(item).single()
+            val data = graph.labels.forTarget(com.stockregister.app.qr.LabelTarget.Receipt(item, receipt.id))
+            (com.stockregister.app.qr.QrPayload.encode(data.fields) as com.stockregister.app.qr.QrPayload.Encoded.Ok).text
+        }
+        f.issue(item, "5", "kg")
+        graph.scanned.value = payload
+        lateinit var nav: androidx.navigation.NavHostController
+        rule.setContent { StockTheme(false) { AppRoot(graph) { nav = it } } }
+        rule.waitForIdle()
+        rule.runOnUiThread { nav.navigate("result") }
+        await(hasTestTag("scan_quantity") and hasText("20 kg"))
+        shot("11-scan-result")
+        assertEquals(f.q("20"), f.total(item))
+    }
 }

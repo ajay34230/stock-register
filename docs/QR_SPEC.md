@@ -15,7 +15,7 @@ Fixed English keys, in this order. Empty fields are omitted.
 - Scope: `Item`, `Batch`, `Receipt`, `Location`, `Packet`, or `Snapshot` for standalone labels.
 - Scope defines the quantity: item total; batch, receipt or location balance; packet contents; or typed value. An Item label omits batch, expiry and location. A Batch label prints a date only when all its receipts agree.
 - Reference is `label.id`. The same target reuses its label (`targetKey`), so copies keep one identity; each tracked packet has its own.
-- ID-only mode has header, Scope, Reference and `Note: Needs matching Stock Register database`.
+- The optional ID-only mode is not implemented; every code carries readable fields.
 - Notes, prices and personal details are off by default. The editor warns that anyone can read the code.
 
 ## Limits

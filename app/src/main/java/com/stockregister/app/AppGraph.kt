@@ -25,6 +25,9 @@ class AppGraph(val context: Context, val db: AppDatabase, val clock: AppClock = 
     /** Lets Home open the inventory list already filtered. */
     val inventoryFilter = MutableStateFlow("ALL")
 
+    /** Text of the last scanned code, shown by the result screen. */
+    val scanned = MutableStateFlow("")
+
     /** One-shot confirmation shown by the root scaffold. */
     val message = MutableStateFlow<String?>(null)
 
