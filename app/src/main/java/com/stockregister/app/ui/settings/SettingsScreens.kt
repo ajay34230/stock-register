@@ -63,7 +63,16 @@ fun SettingsScreen() {
             Link(stringResource(R.string.stock_count)) { nav.navigate("count") }
             Link(stringResource(R.string.history)) { nav.navigate("history") }
         }
+        ReminderSection()
+        SectionCard(stringResource(R.string.set_labels)) {
+            Picker(
+                stringResource(R.string.set_printer), listOf("TSPL" to "TSPL", "ESCPOS" to "ESC/POS"),
+                settings.firstOrNull { it.key == "printer" }?.value ?: "TSPL",
+                { scope.launch { graph.db.master().putSetting(Setting("printer", it)) } },
+            )
+        }
         SectionCard(stringResource(R.string.set_data)) {
+            DataSection { label, click -> Link(label, click) }
             Link(stringResource(R.string.set_check)) { scope.launch { checkResult = Reconciler.mismatches(graph.db) } }
             checkResult?.let {
                 Text(if (it == 0) stringResource(R.string.check_ok) else stringResource(R.string.check_bad, it))

@@ -149,4 +149,16 @@ class UiTest {
         shot("11-scan-result")
         assertEquals(f.q("20"), f.total(item))
     }
+
+    @Test fun settingsAndReportsOpen() {
+        val item = f.item("Basmati Rice"); f.receive(item, "25", "kg", expiry = "2027-01-10")
+        start()
+        tap("tab_reports"); shot("12-reports"); tap("report_STOCK")
+        await(hasText("INV-000001")); shot("13-report")
+        tap("tab_settings"); shot("14-settings-full")
+        rule.onNodeWithText("Import from Excel").performScrollTo().assertIsDisplayed()
+        shot("15-settings-data")
+        rule.onNodeWithText("Import from Excel").performClick()
+        await(hasText("Choose an Excel file"))
+    }
 }

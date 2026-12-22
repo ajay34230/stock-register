@@ -38,6 +38,11 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name=".sys.ReminderJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

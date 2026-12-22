@@ -33,6 +33,7 @@ import com.stockregister.app.ui.qr.QrHome
 import com.stockregister.app.ui.qr.TargetScreen
 import com.stockregister.app.ui.scan.ResultScreen
 import com.stockregister.app.ui.scan.ScanScreen
+import com.stockregister.app.ui.settings.ImportScreen
 import com.stockregister.app.ui.history.HistoryScreen
 import com.stockregister.app.ui.history.OpScreen
 import com.stockregister.app.ui.home.HomeScreen
@@ -123,6 +124,7 @@ fun AppRoot(graph: AppGraph, onNavReady: (NavHostController) -> Unit = {}) {
                 composable("count/{id}") { CountScreen(it.arguments!!.getString("id")!!) }
                 composable("locations") { LocationsScreen() }
                 composable("units") { UnitsScreen() }
+                composable("import") { ImportScreen() }
                 composable("licences") { LicencesScreen() }
             }
         }

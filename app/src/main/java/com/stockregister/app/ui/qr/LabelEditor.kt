@@ -327,6 +327,7 @@ fun LabelEditor(route: String) {
     }
     if (bluetooth && spec != null && draft != null) {
         var language by rememberSaveable { mutableStateOf("TSPL") }
+        LaunchedEffect(Unit) { graph.db.master().setting("printer")?.let { language = it } }
         val printers = remember { BluetoothPrinter.paired(context) }
         AlertDialog(
             onDismissRequest = { bluetooth = false },
