@@ -1,0 +1,209 @@
+package com.stockregister.app.ui.stock
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.stockregister.app.R
+import com.stockregister.app.core.Qty
+import com.stockregister.app.core.Units
+import com.stockregister.app.core.isExpired
+import com.stockregister.app.data.Item
+import com.stockregister.app.data.OpType
+import com.stockregister.app.data.StockRow
+import com.stockregister.app.data.StockStatus
+import com.stockregister.app.data.UNASSIGNED_LOCATION_ID
+import com.stockregister.app.stock.*
+import com.stockregister.app.ui.*
+import com.stockregister.app.ui.components.*
+import java.time.LocalDate
+import java.util.UUID
+
+/** Which buckets an action may take from. */
+fun sourcesFor(type: OpType, rows: List<StockRow>, today: LocalDate): List<StockRow> = rows.filter { row ->
+    val status = row.balance.status
+    val expired = isExpired(row.expiryDate, today)
+    row.balance.qtyMicro > 0 && when (type) {
+        OpType.ISSUE -> status == StockStatus.AVAILABLE && !expired
+        OpType.QUARANTINE -> status == StockStatus.AVAILABLE
+        OpType.DAMAGE -> status != StockStatus.DAMAGED
+        OpType.RELEASE -> status != StockStatus.AVAILABLE && !expired
+        OpType.DISPOSE -> status != StockStatus.AVAILABLE || expired
+        else -> true
+    }
+}.sortedWith(Allocation.order)
+
+private fun locationKey(row: StockRow) = "loc:${row.balance.locationId}"
+private fun rowKey(row: StockRow) =
+    "row:${row.balance.receiptId}:${row.balance.locationId}:${row.balance.packetKey}:${row.balance.status}"
+
+/** Rows covered by a source choice: "auto", "loc:<id>" or one "row:…" bucket. */
+fun rowsFor(key: String, sources: List<StockRow>): List<StockRow> = when {
+    key == "auto" -> sources
+    key.startsWith("loc:") -> sources.filter { locationKey(it) == key }
+    else -> sources.filter { rowKey(it) == key }
+}
+
+/** The split shown to the user before confirming, or null when the source cannot supply it. */
+fun planFor(rows: List<StockRow>, item: Item, unit: String, entered: Long): List<Portion>? {
+    if (entered <= 0) return null
+    if (unit == Units.PACKET && item.baseUnit != Units.PACKET) return Allocation.splitPackets(rows, entered)
+    val factor = Units.factorMicro(unit, item.baseUnit, item.packMicro) ?: return null
+    val base = Qty.convert(entered, factor) ?: return null
+    return Allocation.split(rows, base)
+}
+
+@Composable
+private fun rowText(row: StockRow, unit: String): String = listOfNotNull(
+    row.locationName,
+    row.batch.ifEmpty { null },
+    row.packetSerial,
+    row.expiryDate?.let { stringResource(R.string.exp_on, it) },
+    when (row.balance.status) {
+        StockStatus.QUARANTINE -> stringResource(R.string.status_quarantine)
+        StockStatus.DAMAGED -> stringResource(R.string.status_damaged)
+        StockStatus.AVAILABLE -> null
+    },
+    amount(row.balance.qtyMicro, unit),
+).joinToString(" · ")
+
+/** One form for issue, transfer, quarantine, release, damage and disposal. */
+@Composable
+fun MoveScreen(type: OpType, itemId: String) {
+    val graph = LocalGraph.current
+    val nav = LocalNav.current
+    val submit: SubmitViewModel = viewModel()
+    val opId = rememberSaveable { UUID.randomUUID().toString() }
+
+    val item by produceState<Item?>(null, itemId) { value = graph.db.items().get(itemId) }
+    val rows by remember { graph.db.stock().watchStock(itemId) }.collectAsState(emptyList())
+    val units by remember { graph.db.master().units() }.collectAsState(emptyList())
+    val locations by remember { graph.db.master().locations() }.collectAsState(emptyList())
+
+    var source by rememberSaveable { mutableStateOf("auto") }
+    var quantity by rememberSaveable { mutableStateOf("") }
+    var unit by rememberSaveable { mutableStateOf("") }
+    var destination by rememberSaveable { mutableStateOf(UNASSIGNED_LOCATION_ID) }
+    var party by rememberSaveable { mutableStateOf("") }
+    var reference by rememberSaveable { mutableStateOf("") }
+    var reason by rememberSaveable { mutableStateOf("") }
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    var error by remember { mutableStateOf<StockError?>(null) }
+    var stale by remember { mutableStateOf<Long?>(null) }
+    var saveFailed by remember { mutableStateOf(false) }
+
+    val current = item
+    if (current != null && unit.isEmpty()) unit = current.baseUnit
+    val title = stringResource(opLabel(type))
+    val sources = sourcesFor(type, rows, graph.clock.today())
+    val chosen = rowsFor(source, sources).ifEmpty { if (source == "auto") emptyList() else sources }
+    val entered = Qty.parse(quantity)
+    val plan = if (current != null && entered != null) planFor(chosen, current, unit, entered) else null
+    val total = plan?.sumOf { it.qtyMicro }
+    val byBucket = chosen.associateBy { Allocation.bucketOf(it) }
+    val opensPacket = plan?.any { p ->
+        val pack = byBucket[p.bucket]?.packMicro
+        pack != null && unit != Units.PACKET && p.qtyMicro % pack != 0L
+    } == true
+    val needsReason = type in StockService.REASON_REQUIRED
+    val destinationName = locations.firstOrNull { it.id == destination }?.name.orEmpty()
+    val done = if (current != null && total != null) stringResource(R.string.done_moved, title, amount(total, current.baseUnit)) else ""
+
+    fun post() {
+        val target = current ?: return
+        val portions = plan ?: return
+        val request = MoveRequest(
+            type = type, itemId = target.id, portions = portions, unit = unit,
+            toLocationId = destination.takeIf { type == OpType.TRANSFER },
+            reference = reference, party = party, reason = reason,
+        )
+        submit.submit({ graph.stock.move(opId, request) }, { saveFailed = true; confirming = false }) { result ->
+            confirming = false
+            when (result) {
+                is PostResult.Rejected -> error = result.error
+                is PostResult.Stale -> stale = result.availableMicro
+                is PostResult.Posted, is PostResult.AlreadyPosted -> {
+                    graph.message.value = done
+                    nav.popBackStack()
+                }
+            }
+        }
+    }
+
+    Page(title, onBack = { nav.popBackStack() }) {
+        if (current == null) return@Page
+        Text(current.name, style = MaterialTheme.typography.titleLarge)
+        if (sources.isEmpty()) {
+            Empty(stringResource(R.string.no_source))
+            return@Page
+        }
+        val options = buildList {
+            add("auto" to stringResource(R.string.source_auto))
+            sources.distinctBy { it.balance.locationId }.forEach {
+                add(locationKey(it) to stringResource(R.string.source_all_at, it.locationName))
+            }
+            sources.forEach { add(rowKey(it) to rowText(it, current.baseUnit)) }
+        }
+        Picker(stringResource(R.string.field_from), options, source, { source = it; stale = null })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Field(quantity, { quantity = it; error = null; stale = null }, stringResource(R.string.field_quantity),
+                Modifier.weight(1.4f), number = true, tag = "quantity")
+            Picker(stringResource(R.string.field_unit), unitsFor(current, units.map { it.code }).map { it to it }, unit, { unit = it }, Modifier.weight(1f))
+        }
+        Text("${stringResource(R.string.status_available)}: ${amount(chosen.sumOf { it.balance.qtyMicro }, current.baseUnit)}")
+        if (type == OpType.TRANSFER) {
+            Picker(stringResource(R.string.field_to), locations.map { it.id to it.name }, destination, { destination = it }, tag = "destination")
+            NewLocationButton { destination = it }
+        }
+        if (type == OpType.ISSUE) Field(party, { party = it }, stringResource(R.string.field_recipient))
+        Field(reference, { reference = it }, stringResource(R.string.field_reference))
+        Field(reason, { reason = it }, stringResource(R.string.field_reason), tag = "reason")
+
+        if (plan != null) {
+            SectionCard(stringResource(R.string.plan_title)) {
+                plan.forEach { p ->
+                    byBucket[p.bucket]?.let { row ->
+                        Text(rowText(row.copy(balance = row.balance.copy(qtyMicro = p.qtyMicro)), current.baseUnit))
+                    }
+                }
+                if (opensPacket) Text(stringResource(R.string.warn_open_packet), color = MaterialTheme.colorScheme.error)
+            }
+        }
+        ErrorText(
+            error?.let { stockErrorText(it, current.baseUnit) }
+                ?: stale?.let { stringResource(R.string.err_stale, amount(it, current.baseUnit)) }
+                ?: if (saveFailed) stringResource(R.string.err_save) else null,
+        )
+        BigButton(title, {
+            error = null
+            saveFailed = false
+            stale = null
+            error = when {
+                entered == null || entered <= 0 -> StockError.InvalidQuantity
+                plan == null -> StockError.Insufficient(chosen.sumOf { it.balance.qtyMicro })
+                needsReason && reason.isBlank() -> StockError.ReasonRequired
+                type == OpType.TRANSFER && plan.any { it.bucket.locationId == destination } -> StockError.SameLocation
+                else -> null
+            }
+            confirming = error == null
+        }, tag = "save")
+    }
+
+    if (confirming && current != null && plan != null && total != null) {
+        ConfirmDialog(stringResource(R.string.confirm_title), submit.busy, ::post, { confirming = false }) {
+            KeyValue(stringResource(R.string.field_item), current.name)
+            KeyValue(stringResource(R.string.field_quantity), amount(total, current.baseUnit), highlight = true)
+            KeyValue(stringResource(R.string.field_from), plan.mapNotNull { byBucket[it.bucket]?.locationName }.distinct().joinToString())
+            if (type == OpType.TRANSFER) KeyValue(stringResource(R.string.field_to), destinationName)
+            val before = rows.sumOf { it.balance.qtyMicro }
+            val after = if (type == OpType.ISSUE || type == OpType.DISPOSE) before - total else before
+            KeyValue(stringResource(R.string.resulting_balance), amount(after, current.baseUnit))
+            if (opensPacket) Text(stringResource(R.string.warn_open_packet), color = MaterialTheme.colorScheme.error)
+        }
+    }
+}

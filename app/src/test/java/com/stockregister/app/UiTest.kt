@@ -1,0 +1,119 @@
+package com.stockregister.app
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.stockregister.app.ui.AppRoot
+import com.stockregister.app.ui.theme.StockTheme
+import com.stockregister.app.data.UNASSIGNED_LOCATION_ID
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w393dp-h851dp-xhdpi", sdk = [34])
+class UiTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    private val f = Fixture()
+    private val graph = AppGraph(f.context, f.db, f.clock)
+
+    @After fun close() = f.db.close()
+
+    private fun start(dark: Boolean = false) = rule.setContent { StockTheme(dark) { AppRoot(graph) } }
+
+    private fun await(matcher: SemanticsMatcher) =
+        rule.waitUntil(10_000) { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun tap(tag: String) {
+        await(hasTestTag(tag))
+        rule.onNodeWithTag(tag).performScrollToIfPossible().performClick()
+        rule.waitForIdle()
+    }
+
+    private fun SemanticsNodeInteraction.performScrollToIfPossible() = apply { runCatching { performScrollTo() } }
+
+    private fun type(tag: String, text: String) {
+        await(hasTestTag(tag))
+        rule.onNodeWithTag(tag).performScrollToIfPossible().performTextReplacement(text)
+    }
+
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        rule.runOnUiThread {
+            val view = rule.activity.window.decorView
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            val dir = File("build/screens").apply { mkdirs() }
+            File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    @Test fun addReceiveIssueThroughTheScreens() {
+        start()
+        await(hasTestTag("add_item")); shot("01-first-launch")
+        tap("add_item")
+        type("name", "Basmati Rice")
+        tap("save")
+        await(hasTestTag("available"))
+        tap("tab_inventory")
+        type("search", "basm")
+        tap("item_Basmati Rice")
+        tap("receive")
+        type("quantity", "25")
+        tap("save"); tap("confirm")
+        await(hasTestTag("available") and hasText("25 Nos"))
+        tap("issue")
+        type("quantity", "5")
+        tap("save")
+        await(hasTestTag("confirm"))
+        rule.onNodeWithTag("confirm").performClick()
+        rule.onAllNodesWithTag("confirm").onFirst().runCatching { performClick() }
+        await(hasTestTag("available") and hasText("20 Nos"))
+        shot("04-item")
+        val item = kotlinx.coroutines.runBlocking { f.db.items().all().single() }
+        assertEquals(f.q("20"), f.total(item.id))
+    }
+
+    @Test fun overIssueShowsMessageAndPostsNothing() {
+        val item = f.item("Oil", "L"); f.receive(item, "2", "L")
+        start()
+        tap("tab_inventory"); tap("item_Oil"); tap("issue")
+        type("quantity", "3"); tap("save")
+        await(hasTestTag("error"))
+        assertEquals(f.q("2"), f.total(item))
+    }
+
+    private fun sample() {
+        val rice = f.item("Basmati Rice", "kg", pack = "2.5", min = "30")
+        val rack = f.location("Store 01 / Rack A-05")
+        f.receive(rice, "10", "Packet", rack, expiry = "2027-01-05", batch = "BR-2026-05")
+        val oil = f.item("सरसों का तेल (Mustard Oil)", "L"); f.receive(oil, "12.5", "L", expiry = "2026-12-01")
+        val soap = f.item("Washing Soap", "Nos"); f.receive(soap, "240", "Nos", UNASSIGNED_LOCATION_ID)
+        f.item("Tea Leaves", "kg", min = "5")
+    }
+
+    @Test fun screensRender() {
+        sample()
+        start()
+        await(hasTestTag("stat_LOW")); shot("02-home")
+        tap("tab_inventory"); await(hasTestTag("item_Basmati Rice")); shot("03-inventory")
+        tap("item_Basmati Rice"); await(hasTestTag("available")); shot("05-item-packets")
+        tap("issue"); type("quantity", "7.5"); shot("06-issue")
+        tap("tab_settings"); shot("07-settings")
+    }
+
+    @Test fun darkHomeRenders() {
+        sample()
+        start(dark = true)
+        await(hasTestTag("stat_LOW")); shot("08-home-dark")
+    }
+}

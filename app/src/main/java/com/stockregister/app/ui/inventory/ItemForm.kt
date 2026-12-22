@@ -1,0 +1,147 @@
+package com.stockregister.app.ui.inventory
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.stockregister.app.R
+import com.stockregister.app.core.Qty
+import com.stockregister.app.data.ItemDraft
+import com.stockregister.app.data.MasterError
+import com.stockregister.app.data.MasterResult
+import com.stockregister.app.sys.Photos
+import com.stockregister.app.ui.*
+import com.stockregister.app.ui.components.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun ItemForm(itemId: String?) {
+    val graph = LocalGraph.current
+    val nav = LocalNav.current
+    val context = LocalContext.current
+    val submit: SubmitViewModel = viewModel()
+    val scope = rememberCoroutineScope()
+
+    var loaded by rememberSaveable { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var unit by rememberSaveable { mutableStateOf("Nos") }
+    var category by rememberSaveable { mutableStateOf("") }
+    var minimum by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    var precision by rememberSaveable { mutableStateOf(-1) }
+    var pack by rememberSaveable { mutableStateOf("") }
+    var packChecked by rememberSaveable { mutableStateOf(false) }
+    var notes by rememberSaveable { mutableStateOf("") }
+    var photo by rememberSaveable { mutableStateOf<String?>(null) }
+    var custom by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var more by rememberSaveable { mutableStateOf(false) }
+    var error by remember { mutableStateOf<MasterError?>(null) }
+    var saveFailed by remember { mutableStateOf(false) }
+    var duplicate by remember { mutableStateOf(false) }
+
+    val units by remember { graph.db.master().units() }.collectAsState(emptyList())
+
+    LaunchedEffect(itemId) {
+        if (loaded || itemId == null) return@LaunchedEffect
+        graph.db.items().get(itemId)?.let {
+            name = it.name; unit = it.baseUnit; category = it.category; code = it.code; precision = it.precision
+            minimum = if (it.minMicro > 0) Qty.format(it.minMicro) else ""
+            pack = it.packMicro?.let(Qty::format).orEmpty(); packChecked = it.packMicro != null
+            notes = it.notes; photo = it.photo; custom = readCustom(it.customJson).flatMap { p -> listOf(p.first, p.second) }
+        }
+        loaded = true
+    }
+    LaunchedEffect(name) {
+        duplicate = name.isNotBlank() && graph.db.items().byName(name.trim()).any { it.id != itemId }
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val stored = withContext(Dispatchers.IO) { Photos.import(context.applicationContext, uri) }
+            if (stored == null) saveFailed = true else photo = stored
+        }
+    }
+    val saved = stringResource(R.string.done_saved)
+
+    fun save(thenReceive: Boolean) {
+        error = null
+        saveFailed = false
+        val min = if (minimum.isBlank()) 0L else Qty.parse(minimum)
+        val packMicro = if (pack.isBlank()) null else Qty.parse(pack)?.takeIf { it > 0 }
+        if (min == null || (pack.isNotBlank() && (packMicro == null || !packChecked))) {
+            error = MasterError.BAD_VALUE
+            more = true
+            return
+        }
+        val draft = ItemDraft(
+            name = name, code = code, category = category, baseUnit = unit, precision = precision.takeIf { it >= 0 },
+            minMicro = min, packMicro = packMicro, photo = photo, notes = notes,
+            customJson = writeCustom(custom.chunked(2).map { it[0] to it[1] }),
+        )
+        submit.submit({ graph.master.saveItem(draft, itemId) }, { saveFailed = true }) { result ->
+            when (result) {
+                is MasterResult.Failed -> error = result.error
+                is MasterResult.Saved -> {
+                    graph.message.value = saved
+                    nav.popBackStack()
+                    if (thenReceive) nav.navigate("receive?item=${result.id}")
+                    else if (itemId == null) nav.navigate("item/${result.id}")
+                }
+            }
+        }
+    }
+
+    Page(stringResource(if (itemId == null) R.string.item_new else R.string.item_edit), onBack = { nav.popBackStack() }) {
+        Field(name, { name = it }, stringResource(R.string.field_name), tag = "name")
+        if (duplicate) Text(stringResource(R.string.duplicate_warning), color = MaterialTheme.colorScheme.tertiary)
+        Picker(stringResource(R.string.field_unit), units.map { it.code to it.code }, unit, { unit = it; precision = -1 }, tag = "unit")
+        Field(category, { category = it }, stringResource(R.string.field_category))
+        Field(minimum, { minimum = it }, stringResource(R.string.field_minimum), number = true)
+
+        TextButton({ more = !more }) { Text(stringResource(if (more) R.string.less_details else R.string.more_details)) }
+        if (more) {
+            Field(code, { code = it }, stringResource(R.string.field_code))
+            Picker(
+                stringResource(R.string.field_precision),
+                listOf(-1 to "—") + (0..6).map { it to it.toString() },
+                precision, { precision = it },
+            )
+            Field(pack, { pack = it; packChecked = false }, stringResource(R.string.field_pack), number = true)
+            if (pack.isNotBlank()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(packChecked, { packChecked = it })
+                    Text(stringResource(R.string.field_pack_confirm))
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Photo(photo, Modifier.size(72.dp))
+                OutlinedButton({ picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                    Text(stringResource(if (photo == null) R.string.photo_add else R.string.photo_change))
+                }
+                if (photo != null) TextButton({ photo = null }) { Text(stringResource(R.string.photo_remove)) }
+            }
+            Text(stringResource(R.string.custom_fields), style = MaterialTheme.typography.titleSmall)
+            CustomFields(custom) { custom = it }
+            Field(notes, { notes = it }, stringResource(R.string.field_notes), singleLine = false)
+        }
+
+        ErrorText(error?.let { masterErrorText(it) } ?: if (saveFailed) stringResource(R.string.err_save) else null)
+        BigButton(stringResource(R.string.save), { save(false) }, enabled = !submit.busy, tag = "save")
+        if (itemId == null) {
+            OutlinedButton({ save(true) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !submit.busy) {
+                Text(stringResource(R.string.save_and_receive))
+            }
+        }
+    }
+}

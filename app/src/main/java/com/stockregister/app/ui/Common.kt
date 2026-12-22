@@ -1,0 +1,91 @@
+package com.stockregister.app.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.Composable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavHostController
+import com.stockregister.app.AppGraph
+import com.stockregister.app.R
+import com.stockregister.app.core.Qty
+import com.stockregister.app.data.MasterError
+import com.stockregister.app.data.OpType
+import com.stockregister.app.stock.StockError
+import kotlinx.coroutines.launch
+
+val LocalGraph = staticCompositionLocalOf<AppGraph> { error("No AppGraph") }
+val LocalNav = staticCompositionLocalOf<NavHostController> { error("No navigation") }
+
+fun amount(micro: Long, unit: String) = "${Qty.format(micro)} $unit"
+
+/** Runs one submission at a time; survives rotation so a post is never cut off or repeated. */
+class SubmitViewModel : ViewModel() {
+    var busy by mutableStateOf(false)
+        private set
+
+    fun <T> submit(work: suspend () -> T, onError: () -> Unit, onDone: (T) -> Unit) {
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
+            try {
+                onDone(work())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError()
+            } finally {
+                busy = false
+            }
+        }
+    }
+}
+
+@Composable
+fun stockErrorText(error: StockError, unit: String): String = when (error) {
+    StockError.InvalidQuantity -> stringResource(R.string.err_quantity)
+    StockError.TooPrecise -> stringResource(R.string.err_precise)
+    StockError.NoConversion -> stringResource(R.string.err_conversion)
+    is StockError.Insufficient -> stringResource(R.string.err_insufficient, amount(error.availableMicro, unit))
+    StockError.Expired -> stringResource(R.string.err_expired)
+    StockError.SameLocation -> stringResource(R.string.err_same_location)
+    StockError.ReasonRequired -> stringResource(R.string.err_reason)
+    StockError.InvalidDate -> stringResource(R.string.err_date)
+    StockError.ExpiryBeforeMfg -> stringResource(R.string.err_expiry_mfg)
+    StockError.PacketMismatch -> stringResource(R.string.err_packets)
+    StockError.DuplicatePacket -> stringResource(R.string.err_packet_dup)
+    StockError.NotFound -> stringResource(R.string.err_not_found)
+    StockError.NotAllowed -> stringResource(R.string.err_not_allowed)
+    StockError.AlreadyReversed -> stringResource(R.string.err_reversed)
+    StockError.HasReturns -> stringResource(R.string.err_returns)
+    StockError.StockMovedSince -> stringResource(R.string.err_moved)
+    is StockError.ReturnTooLarge -> stringResource(R.string.err_return_large, amount(error.outstandingMicro, unit))
+}
+
+@Composable
+fun masterErrorText(error: MasterError): String = stringResource(
+    when (error) {
+        MasterError.NAME_REQUIRED -> R.string.err_name
+        MasterError.DUPLICATE_CODE -> R.string.err_code_dup
+        MasterError.DUPLICATE_NAME -> R.string.err_name_dup
+        MasterError.UNIT_LOCKED -> R.string.err_unit_locked
+        MasterError.NOT_FOUND -> R.string.err_not_found
+        MasterError.UNKNOWN_UNIT, MasterError.BAD_VALUE -> R.string.err_value
+    },
+)
+
+fun opLabel(type: OpType): Int = when (type) {
+    OpType.RECEIVE -> R.string.receive
+    OpType.ISSUE -> R.string.issue
+    OpType.RETURN -> R.string.return_stock
+    OpType.TRANSFER -> R.string.transfer
+    OpType.QUARANTINE -> R.string.quarantine
+    OpType.RELEASE -> R.string.release
+    OpType.DAMAGE -> R.string.damage
+    OpType.DISPOSE -> R.string.dispose
+    OpType.COUNT_ADJUST -> R.string.count_adjust
+    OpType.REVERSAL -> R.string.reversal
+}

@@ -20,6 +20,7 @@ private val Light = lightColorScheme(
 private val Dark = darkColorScheme(
     primary = Color(0xFF80CBC4), onPrimary = Color(0xFF00372F),
     primaryContainer = Color(0xFF005046), onPrimaryContainer = Color(0xFFB2DFDB),
+    secondary = Color(0xFFB1CCC5), secondaryContainer = Color(0xFF334B46), onSecondaryContainer = Color(0xFFCCE8E1),
     background = Color(0xFF0F1413), surface = Color(0xFF0F1413),
     surfaceContainerLow = Color(0xFF181D1C), surfaceContainer = Color(0xFF1C2120),
 )

@@ -5,7 +5,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -20,6 +19,26 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.stockregister.app.R
+import androidx.compose.runtime.*
+import androidx.navigation.NavHostController
+import androidx.navigation.navArgument
+import com.stockregister.app.AppGraph
+import com.stockregister.app.data.OpType
+import com.stockregister.app.ui.count.CountHome
+import com.stockregister.app.ui.count.CountScreen
+import com.stockregister.app.ui.history.HistoryScreen
+import com.stockregister.app.ui.history.OpScreen
+import com.stockregister.app.ui.home.HomeScreen
+import com.stockregister.app.ui.inventory.InventoryScreen
+import com.stockregister.app.ui.inventory.ItemForm
+import com.stockregister.app.ui.inventory.ItemScreen
+import com.stockregister.app.ui.settings.LicencesScreen
+import com.stockregister.app.ui.settings.LocationsScreen
+import com.stockregister.app.ui.settings.SettingsScreen
+import com.stockregister.app.ui.settings.UnitsScreen
+import com.stockregister.app.ui.stock.MoveScreen
+import com.stockregister.app.ui.stock.ReceiveScreen
+import kotlinx.coroutines.launch
 
 enum class Tab(val route: String, @StringRes val label: Int, @DrawableRes val icon: Int) {
     HOME("home", R.string.tab_home, R.drawable.ic_home),
@@ -30,40 +49,67 @@ enum class Tab(val route: String, @StringRes val label: Int, @DrawableRes val ic
     SETTINGS("settings", R.string.settings, R.drawable.ic_settings),
 }
 
+/** Switches bottom tab, keeping each tab's own state. */
+fun NavHostController.openTab(tab: Tab) = navigate(tab.route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
 @Composable
-fun AppRoot() {
+fun AppRoot(graph: AppGraph) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val current = entry?.destination?.route
+    val snackbar = remember { SnackbarHostState() }
+    val message by graph.message.collectAsState()
+    LaunchedEffect(message) {
+        val text = message ?: return@LaunchedEffect
+        graph.message.value = null
+        graph.scope.launch { snackbar.showSnackbar(text) }
+    }
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        modifier = Modifier.testTag("tab_${tab.route}"),
-                        selected = current == tab.route,
-                        onClick = {
-                            nav.navigate(tab.route) {
-                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                        label = {
-                            Text(
-                                stringResource(tab.label), maxLines = 1, softWrap = false,
-                                overflow = TextOverflow.Ellipsis, fontSize = 11.sp, textAlign = TextAlign.Center,
-                            )
-                        },
-                    )
+    CompositionLocalProvider(LocalGraph provides graph, LocalNav provides nav) {
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                NavigationBar {
+                    Tab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            modifier = Modifier.testTag("tab_${tab.route}"),
+                            selected = current == tab.route,
+                            onClick = { nav.openTab(tab) },
+                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                            label = {
+                                Text(
+                                    stringResource(tab.label), maxLines = 1, softWrap = false,
+                                    overflow = TextOverflow.Ellipsis, fontSize = 11.sp, textAlign = TextAlign.Center,
+                                )
+                            },
+                        )
+                    }
                 }
+            },
+        ) { padding ->
+            NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.padding(padding)) {
+                composable(Tab.HOME.route) { HomeScreen() }
+                composable(Tab.INVENTORY.route) { InventoryScreen() }
+                composable(Tab.SCAN.route) { Placeholder(Tab.SCAN) }
+                composable(Tab.QR.route) { Placeholder(Tab.QR) }
+                composable(Tab.REPORTS.route) { Placeholder(Tab.REPORTS) }
+                composable(Tab.SETTINGS.route) { SettingsScreen() }
+                composable("item/{id}") { ItemScreen(it.arguments!!.getString("id")!!) }
+                composable("itemForm?id={id}", listOf(navArgument("id") { nullable = true })) { ItemForm(it.arguments?.getString("id")) }
+                composable("receive?item={item}", listOf(navArgument("item") { nullable = true })) { ReceiveScreen(it.arguments?.getString("item")) }
+                composable("move/{type}/{id}") { MoveScreen(OpType.valueOf(it.arguments!!.getString("type")!!), it.arguments!!.getString("id")!!) }
+                composable("history?item={item}", listOf(navArgument("item") { defaultValue = "" })) { HistoryScreen(it.arguments?.getString("item").orEmpty()) }
+                composable("op/{id}") { OpScreen(it.arguments!!.getString("id")!!) }
+                composable("count") { CountHome() }
+                composable("count/{id}") { CountScreen(it.arguments!!.getString("id")!!) }
+                composable("locations") { LocationsScreen() }
+                composable("units") { UnitsScreen() }
+                composable("licences") { LicencesScreen() }
             }
-        },
-    ) { padding ->
-        NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.padding(padding)) {
-            Tab.entries.forEach { tab -> composable(tab.route) { Placeholder(tab) } }
         }
     }
 }
