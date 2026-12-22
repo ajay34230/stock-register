@@ -57,20 +57,18 @@ class Reports(private val db: AppDatabase, private val context: Context) {
     }
 
     private suspend fun summaries(type: ReportType, f: ReportFilter, today: String, soon: String): Table {
-        val stock = db.stock().allStock()
-        val wanted = stock.filter {
+        val stock = db.stock().allStock().filter {
             (f.batch.isEmpty() || it.batch == f.batch) && (f.locationId.isEmpty() || it.balance.locationId == f.locationId)
-        }.map { it.balance.itemId }.toSet()
+        }.groupBy { it.balance.itemId }
+        val day = java.time.LocalDate.parse(today)
         val narrowed = f.batch.isNotEmpty() || f.locationId.isNotEmpty()
         val items = db.items().list(today, soon, "", f.category, "ALL", "NAME")
             .filter { f.itemId.isEmpty() || it.item.id == f.itemId }
-            .filter { !narrowed || it.item.id in wanted }
+            .filter { !narrowed || it.item.id in stock }
             .filter { type != ReportType.LOW || it.isLow || it.isZero }
         // With a batch or location filter, quantities cover only the matching stock.
-        fun part(item: String, available: Boolean) = stock.filter {
-            it.balance.itemId == item && (f.batch.isEmpty() || it.batch == f.batch) &&
-                (f.locationId.isEmpty() || it.balance.locationId == f.locationId) &&
-                (it.balance.status == StockStatus.AVAILABLE && !isExpired(it.expiryDate, java.time.LocalDate.parse(today))) == available
+        fun part(item: String, available: Boolean) = stock[item].orEmpty().filter {
+            (it.balance.status == StockStatus.AVAILABLE && !isExpired(it.expiryDate, day)) == available
         }.sumOf { it.balance.qtyMicro }
         return table(type, f,
             cols(R.string.col_code, R.string.col_item, R.string.col_category, R.string.col_available, R.string.col_held,
@@ -121,16 +119,25 @@ class Reports(private val db: AppDatabase, private val context: Context) {
             ReportType.DAMAGES -> setOf(OpType.DAMAGE, OpType.DISPOSE)
             else -> OpType.entries.toSet()
         }
-        val rows = db.stock().ledger(f.from.ifEmpty { "0000-01-01" }, f.to.ifEmpty { "9999-12-31" }, f.itemId, f.category, f.batch, f.locationId)
-            .filter { it.type in types }.asReversed()
+        val rows = mutableListOf<LedgerRow>()
+        do {
+            val part = db.stock().ledgerPart(
+                rows.lastOrNull()?.movement?.seq ?: Long.MAX_VALUE, f.from.ifEmpty { "0000-01-01" }, f.to.ifEmpty { "9999-12-31" },
+                f.itemId, f.category, f.batch, f.locationId, types, PART,
+            )
+            rows += part
+        } while (part.size == PART)
+        rows.reverse()
+        val labels = OpType.entries.associateWith { s(opLabel(it)) }
+        val yes = s(R.string.yes)
         return table(type, f,
             cols(R.string.col_date, R.string.col_type, R.string.col_code, R.string.col_item, R.string.col_batch,
                 R.string.col_from, R.string.col_to, R.string.col_quantity, R.string.col_unit, R.string.col_party,
                 R.string.col_reference, R.string.col_reason, R.string.reversed_tag, numeric = numbers),
             rows.map {
-                listOf(text(it.localDate), text(s(opLabel(it.type))), text(it.itemCode), text(it.itemName), text(it.batch),
+                listOf(text(it.localDate), text(labels.getValue(it.type)), text(it.itemCode), text(it.itemName), text(it.batch),
                     text(it.fromName.orEmpty()), text(it.toName.orEmpty()), number(it.movement.qtyMicro), text(it.baseUnit),
-                    text(it.party), text(it.opReference), text(it.reason), text(if (it.reversed) s(R.string.yes) else ""))
+                    text(it.party), text(it.opReference), text(it.reason), text(if (it.reversed) yes else ""))
             })
     }
 
@@ -159,5 +166,9 @@ class Reports(private val db: AppDatabase, private val context: Context) {
             cols(R.string.col_date, R.string.col_location, R.string.col_code, R.string.col_item, R.string.col_batch,
                 R.string.col_expected, R.string.col_counted, R.string.col_difference, R.string.col_unit, numeric = numbers),
             rows)
+    }
+
+    private companion object {
+        const val PART = 1_000
     }
 }

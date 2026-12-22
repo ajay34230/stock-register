@@ -182,8 +182,15 @@ interface StockDao {
 
     @Query(LEDGER + LEDGER_FILTER)
     fun ledgerPage(from: String, to: String, itemId: String, category: String, batch: String, locationId: String, type: String): PagingSource<Int, LedgerRow>
-    @Query(LEDGER + LEDGER_FILTER)
-    suspend fun ledger(from: String, to: String, itemId: String, category: String, batch: String, locationId: String, type: String = ""): List<LedgerRow>
+    /** Newest first, below [before]. Read in parts: one large cursor re-runs the query for every window it fills.
+     *  The unary + keeps SQLite walking movements by seq instead of sorting every operation for each part. */
+    @Query("$LEDGER WHERE m.seq < :before AND +o.localDate BETWEEN :from AND :to AND (:itemId = '' OR m.itemId = :itemId) " +
+        "AND (:category = '' OR i.category = :category) AND (:batch = '' OR r.batch = :batch) " +
+        "AND (:locationId = '' OR m.fromLocationId = :locationId OR m.toLocationId = :locationId) " +
+        "AND +o.type IN (:types) ORDER BY m.seq DESC LIMIT :limit")
+    suspend fun ledgerPart(
+        before: Long, from: String, to: String, itemId: String, category: String, batch: String, locationId: String, types: Set<OpType>, limit: Int,
+    ): List<LedgerRow>
     @Query("$LEDGER WHERE m.opId = :opId ORDER BY m.seq") suspend fun ledgerForOp(opId: String): List<LedgerRow>
 
     /** Distinct operations today that have not been reversed. */
