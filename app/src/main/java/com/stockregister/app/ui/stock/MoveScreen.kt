@@ -101,7 +101,7 @@ fun MoveScreen(type: OpType, itemId: String) {
     if (current != null && unit.isEmpty()) unit = current.baseUnit
     val title = stringResource(opLabel(type))
     val sources = sourcesFor(type, rows, graph.clock.today())
-    val chosen = rowsFor(source, sources).ifEmpty { if (source == "auto") emptyList() else sources }
+    val chosen = rowsFor(source, sources)
     val entered = Qty.parse(quantity)
     val plan = if (current != null && entered != null) planFor(chosen, current, unit, entered) else null
     val total = plan?.sumOf { it.qtyMicro }
@@ -149,6 +149,8 @@ fun MoveScreen(type: OpType, itemId: String) {
             }
             sources.forEach { add(rowKey(it) to rowText(it, current.baseUnit)) }
         }
+        // A chosen source can run out while the form is open; fall back only visibly.
+        LaunchedEffect(options.map { it.first }) { if (options.none { it.first == source }) source = "auto" }
         Picker(stringResource(R.string.field_from), options, source, { source = it; stale = null })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Field(quantity, { quantity = it; error = null; stale = null }, stringResource(R.string.field_quantity),

@@ -30,8 +30,12 @@ for path in sorted(glob.glob(os.path.join(sys.argv[1], '*.pdf'))):
             xs, ys = [c.x for c in corners], [c.y for c in corners]
             m = (max(xs) - min(xs)) // 6
             crop = image[max(min(ys) - m, 0):max(ys) + m, max(min(xs) - m, 0):max(xs) + m]
-            crop = cv2.resize(crop, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
-            second.append(cv2.QRCodeDetector().detectAndDecode(crop)[0].replace('\r\n', '\n'))
+            # OpenCV sometimes misses a clean code at one scale, so a miss is tried again at the other.
+            text = ''
+            for scale in (1, 2):
+                sized = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_NEAREST)
+                text = text or cv2.QRCodeDetector().detectAndDecode(sized)[0]
+            second.append(text.replace('\r\n', '\n'))
     good = len(found) == count and all(t == payload for t in found + second)
     print(os.path.basename(path), 'labels', len(found), 'of', count, '| opencv', sum(t == payload for t in second), '|', 'OK' if good else 'FAIL')
     failed += not good

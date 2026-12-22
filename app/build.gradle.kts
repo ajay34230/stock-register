@@ -49,7 +49,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { it.maxParallelForks = 3 }
+        }
+    }
     lint {
         error += "MissingTranslation"
         abortOnError = true

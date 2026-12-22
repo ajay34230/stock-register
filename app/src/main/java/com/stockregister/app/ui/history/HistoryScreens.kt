@@ -28,15 +28,23 @@ import java.util.UUID
 
 fun route(row: LedgerRow): String = listOfNotNull(row.fromName, row.toName).joinToString(" → ")
 
+/** With [type], shows only that kind of entry, posted today. */
 @Composable
-fun HistoryScreen(itemId: String) {
+fun HistoryScreen(itemId: String, type: String = "") {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val pager = remember(itemId) {
-        Pager(PagingConfig(pageSize = 40)) { graph.db.stock().ledgerPage("0000-01-01", "9999-12-31", itemId, "", "", "") }.flow
+        val from = if (type.isEmpty()) "0000-01-01" else graph.today()
+        val to = if (type.isEmpty()) "9999-12-31" else graph.today()
+        Pager(PagingConfig(pageSize = 40)) { graph.db.stock().ledgerPage(from, to, itemId, "", "", "", type) }.flow
     }
     val rows = pager.collectAsLazyPagingItems()
-    Page(stringResource(R.string.history), onBack = { nav.popBackStack() }, scroll = false) {
+    val title = when (type) {
+        "RECEIVE" -> R.string.home_received_today
+        "ISSUE" -> R.string.home_issued_today
+        else -> R.string.history
+    }
+    Page(stringResource(title), onBack = { nav.popBackStack() }, scroll = false) {
         if (rows.itemCount == 0) Empty(stringResource(R.string.history_empty))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
             items(rows.itemCount) { index ->

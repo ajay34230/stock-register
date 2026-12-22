@@ -113,6 +113,14 @@ object XlsxReader {
         return strings
     }
 
+    private fun number(raw: String): String {
+        if (raw.isEmpty()) return ""
+        val value = BigDecimal(raw).round(MathContext(15)).stripTrailingZeros()
+        // A tiny cell such as 1E+300000000 must not expand into gigabytes of digits.
+        if (value.precision() - value.scale() > 30 || value.scale() > 30) throw BadSpreadsheet(BadSpreadsheet.Reason.MALFORMED)
+        return value.toPlainString()
+    }
+
     private fun column(reference: String): Int {
         var n = 0
         for (c in reference.takeWhile { it.isLetter() }) n = n * 26 + (c.uppercaseChar() - 'A' + 1)
@@ -156,7 +164,7 @@ object XlsxReader {
                             "inlineStr", "str" -> raw
                             "b" -> raw
                             // Numbers are limited to the 15 digits a spreadsheet really holds, never via Double.
-                            else -> if (raw.isEmpty()) "" else BigDecimal(raw).round(MathContext(15)).stripTrailingZeros().toPlainString()
+                            else -> number(raw)
                         }
                         while (row!!.size <= index) row!!.add("")
                         row!![index] = value

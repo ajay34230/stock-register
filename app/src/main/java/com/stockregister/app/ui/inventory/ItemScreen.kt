@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,9 +67,12 @@ fun packetText(rows: List<StockRow>, unit: String): String? {
 fun ItemScreen(itemId: String) {
     val graph = LocalGraph.current
     val nav = LocalNav.current
-    val today = remember { graph.today() }
-    val soon = remember { graph.soon() }
-    val summary by remember { graph.db.items().summary(itemId, today) }.collectAsState(null)
+    val day = rememberToday()
+    val today = day.toString()
+    val soon = day.plusDays(30).toString()
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val notEmpty = stringResource(R.string.err_archive_stock)
+    val summary by remember(today) { graph.db.items().summary(itemId, today) }.collectAsState(null)
     val rows by remember { graph.db.stock().watchStock(itemId) }.collectAsState(emptyList())
     var menu by remember { mutableStateOf(false) }
     val s = summary
@@ -86,7 +90,9 @@ fun ItemScreen(itemId: String) {
                     entry(R.string.history) { nav.navigate("history?item=$itemId") },
                     entry(R.string.edit) { nav.navigate("itemForm?id=$itemId") },
                     entry(if (s.item.archived) R.string.unarchive else R.string.archive) {
-                        graph.scope.launch { graph.master.setArchived(itemId, !s.item.archived) }
+                        graph.scope.launch {
+                            if (!graph.master.setArchived(itemId, !s.item.archived)) graph.message.value = notEmpty
+                        }
                         Unit
                     },
                 ).forEach { (label, action) ->
@@ -150,6 +156,9 @@ fun ItemScreen(itemId: String) {
                             val packet = row.packetSerial?.let { " · $it" }.orEmpty()
                             KeyValue(row.locationName + packet + state, amount(row.balance.qtyMicro, item.baseUnit))
                         }
+                        TextButton({ editing = first.balance.receiptId }, Modifier.testTag("edit_receipt")) {
+                            Text(stringResource(R.string.edit_receipt))
+                        }
                     }
                 }
             }
@@ -164,4 +173,5 @@ fun ItemScreen(itemId: String) {
             }
         }
     }
+    editing?.let { ReceiptDialog(it) { editing = null } }
 }

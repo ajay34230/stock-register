@@ -113,6 +113,7 @@ class Importer(
             return sha("$base\u001F$n".toByteArray())
         }
 
+        val codes = mutableSetOf<String>()
         for ((index, row) in cells(ITEMS)) {
             val number = index + 2
             fun fail(p: RowProblem) { errors += RowError(ITEMS, number, p) }
@@ -123,7 +124,7 @@ class Importer(
             val minimum = value(row, Field.MINIMUM).let { if (it.isEmpty()) 0L else Qty.parse(it) }
             val pack = value(row, Field.PACK).let { if (it.isEmpty()) null else Qty.parse(it)?.takeIf { p -> p > 0 } }
             if (minimum == null || (pack == null && value(row, Field.PACK).isNotEmpty())) { fail(RowProblem.BAD_NUMBER); continue }
-            if (code.isNotEmpty() && items.any { it.draft.code.equals(code, true) }) { fail(RowProblem.DUPLICATE_CODE); continue }
+            if (code.isNotEmpty() && !codes.add(code.lowercase())) { fail(RowProblem.DUPLICATE_CODE); continue }
             val exists = if (code.isNotEmpty()) db.items().byCode(code) != null else db.items().byName(name).isNotEmpty()
             val key = rowKey(ITEMS, listOf(code, name, unit))
             if (exists) { duplicates++; continue }
@@ -135,6 +136,8 @@ class Importer(
         }
 
         val matched = mutableMapOf<String, Int>()
+        val pendingByCode = items.filter { it.draft.code.isNotEmpty() }.groupBy { it.draft.code.lowercase() }
+        val pendingByName = items.groupBy { it.draft.name.lowercase() }
         for ((index, row) in cells(STOCK)) {
             val number = index + 2
             fun fail(p: RowProblem) { errors += RowError(STOCK, number, p) }
@@ -142,12 +145,12 @@ class Importer(
             val name = value(row, Field.S_NAME)
             val byCode = if (code.isNotEmpty()) db.items().byCode(code) else null
             val byName = if (code.isEmpty() && name.isNotEmpty()) db.items().byName(name) else emptyList()
-            val pending = items.filter { if (code.isNotEmpty()) it.draft.code.equals(code, true) else it.draft.name.equals(name, true) }
+            val pending = (if (code.isNotEmpty()) pendingByCode[code.lowercase()] else pendingByName[name.lowercase()]).orEmpty()
             if (byName.size + (if (code.isEmpty()) pending.size else 0) > 1) { fail(RowProblem.AMBIGUOUS_ITEM); continue }
             val item = byCode ?: byName.singleOrNull()
             val draft = pending.singleOrNull()?.draft
             val base = item?.baseUnit ?: draft?.baseUnit
-            if (base == null) { fail(RowProblem.UNKNOWN_ITEM); continue }
+            if (base == null || item?.archived == true) { fail(RowProblem.UNKNOWN_ITEM); continue }
             val quantityText = value(row, Field.S_QUANTITY)
             if (quantityText.isEmpty()) { fail(RowProblem.MISSING_QUANTITY); continue }
             val quantity = Qty.parse(quantityText)?.takeIf { it > 0 }

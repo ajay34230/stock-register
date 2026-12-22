@@ -19,6 +19,15 @@ data class RenderReport(val moduleMm: Float, val density: Density, val clipped: 
  * code serves PNG (dots) and PDF (points).
  */
 class LabelRenderer(private val context: Context) {
+    private val regularFace by lazy { typeface(false) }
+    private val boldFace by lazy { typeface(true) }
+
+    /** Copies of one label share a payload, so the last few codes are kept. */
+    private val codes = object : LinkedHashMap<String, com.stockregister.app.qr.QrMatrix>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, com.stockregister.app.qr.QrMatrix>?) = size > 8
+    }
+    private fun code(payload: String) = synchronized(codes) { codes.getOrPut(payload) { QrCodec.encode(payload) } }
+
     private fun typeface(bold: Boolean): Typeface {
         val latin = ResourcesCompat.getFont(context, if (bold) R.font.noto_sans_bold else R.font.noto_sans_regular)!!
         if (android.os.Build.VERSION.SDK_INT < 29) return latin
@@ -52,7 +61,7 @@ class LabelRenderer(private val context: Context) {
     fun draw(canvas: Canvas, spec: LabelSpec, unitsPerMm: Float, originXmm: Float = 0f, originYmm: Float = 0f): RenderReport {
         val u = unitsPerMm
         val g = geometry(spec)
-        val qr = QrCodec.encode(spec.payload)
+        val qr = code(spec.payload)
         val modules = qr.size + 2 * QrCodec.QUIET
         val box = g.qrBox * u
         // Whole device units per module keep edges square and sharp.
@@ -65,7 +74,8 @@ class LabelRenderer(private val context: Context) {
         }
 
         canvas.save()
-        canvas.translate(originXmm * u, originYmm * u)
+        // Start on a whole device unit, or the modules of labels further along a sheet become uneven.
+        canvas.translate(Math.round(originXmm * u).toFloat(), Math.round(originYmm * u).toFloat())
         canvas.clipRect(0f, 0f, spec.widthMm * u, spec.heightMm * u)
         canvas.drawRect(0f, 0f, spec.widthMm * u, spec.heightMm * u, Paint().apply { color = Color.WHITE })
 
@@ -79,8 +89,8 @@ class LabelRenderer(private val context: Context) {
 
         // Font size is in points: 1 pt = 25.4 / 72 mm.
         val px = spec.fontPt * 25.4f / 72f * u
-        val regular = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = px; typeface = typeface(false) }
-        val bold = TextPaint(regular).apply { typeface = typeface(true); textSize = px * 1.25f }
+        val regular = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = px; typeface = regularFace }
+        val bold = TextPaint(regular).apply { typeface = boldFace; textSize = px * 1.25f }
 
         var y = g.textY * u
         val limit = (g.textY + g.textH) * u

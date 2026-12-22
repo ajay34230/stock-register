@@ -261,7 +261,6 @@
     <string name="width_mm">Width (mm)</string>
     <string name="height_mm">Height (mm)</string>
     <string name="paper">Paper</string>
-    <string name="paper_a4">A4 sheet</string>
     <string name="paper_roll">Thermal roll (one per page)</string>
     <string name="copies">Copies</string>
     <string name="start_position">Start at position</string>
@@ -395,4 +394,27 @@
     <string name="rem_more">and %1$d more</string>
     <string name="set_printer">Default printer language</string>
     <string name="set_labels">Label printing</string>
+    <string name="filter_archived">Archived</string>
+    <string name="err_archive_stock">This item still has stock. Issue or dispose of it first.</string>
+    <string name="edit_receipt">Edit batch details</string>
+    <string name="edit_receipt_note">Quantity cannot be changed here. Every change is recorded.</string>
+    <string name="open_settings">Open phone settings</string>
+    <string name="count_scan">Scan to count</string>
+    <string name="count_show_all">Show all</string>
+    <string name="scan_counted">Packet counted.</string>
+    <string name="scan_already">This packet was already counted.</string>
+    <string name="scan_not_here">This label has no stock in this count.</string>
+    <string name="scan_type_quantity">Enter the quantity you counted.</string>
+    <string name="qr_bulk">Labels for many items</string>
+    <string name="qr_bulk_text">One label each for the items you choose.</string>
+    <string name="bulk_make">Make labels (%1$d of %2$d)</string>
+    <string name="select_all">Select all</string>
+    <string name="all_receipts">All receipts, one label each</string>
+    <string name="delete_template">Delete this template?</string>
+    <string name="page_width_mm">Page width (mm)</string>
+    <string name="page_height_mm">Page height (mm)</string>
+    <string name="landscape">Landscape page</string>
+    <string name="per_page">%1$d labels fit on one page</string>
+    <string name="fill_page">Fill the page</string>
+    <string name="err_page_size">Page sides must be 20 to 420 mm.</string>
 </resources>

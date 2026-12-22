@@ -28,15 +28,16 @@ fun unitTotals(items: List<ItemSummary>): List<Pair<String, Long>> = items
 fun HomeScreen() {
     val graph = LocalGraph.current
     val nav = LocalNav.current
-    val today = remember { graph.today() }
-    val soon = remember { graph.soon() }
-    val items by remember { graph.db.items().summaries(today) }.collectAsState(initial = null)
-    val received by remember { graph.db.stock().opsOn(today, OpType.RECEIVE) }.collectAsState(0)
-    val issued by remember { graph.db.stock().opsOn(today, OpType.ISSUE) }.collectAsState(0)
+    val day = rememberToday()
+    val today = day.toString()
+    val soon = day.plusDays(30).toString()
+    val items by remember(today) { graph.db.items().summaries(today) }.collectAsState(initial = null)
+    val received by remember(today) { graph.db.stock().opsOn(today, OpType.RECEIVE) }.collectAsState(0)
+    val issued by remember(today) { graph.db.stock().opsOn(today, OpType.ISSUE) }.collectAsState(0)
 
     fun openList(filter: String) {
         graph.inventoryFilter.value = filter
-        nav.openTab(Tab.INVENTORY)
+        nav.openTab(Tab.INVENTORY, fresh = true)
     }
 
     Page(stringResource(R.string.app_name)) {
@@ -61,8 +62,8 @@ fun HomeScreen() {
             cards.forEach { (label, count, filter) ->
                 Stat(stringResource(label), count, Modifier.weight(1f).testTag("stat_$filter")) { openList(filter) }
             }
-            Stat(stringResource(R.string.home_received_today), received, Modifier.weight(1f)) { nav.navigate("history") }
-            Stat(stringResource(R.string.home_issued_today), issued, Modifier.weight(1f)) { nav.navigate("history") }
+            Stat(stringResource(R.string.home_received_today), received, Modifier.weight(1f)) { nav.navigate("history?type=RECEIVE") }
+            Stat(stringResource(R.string.home_issued_today), issued, Modifier.weight(1f)) { nav.navigate("history?type=ISSUE") }
         }
         SectionCard(stringResource(R.string.home_quantities)) {
             unitTotals(list).forEach { (unit, total) -> KeyValue(unit, amount(total, unit), highlight = true) }

@@ -56,7 +56,8 @@ private val DraftSaver = Saver<MutableState<LabelDraft?>, String>(
     restore = { mutableStateOf(if (it.isEmpty()) null else LabelDraft.fromJson(it)) },
 )
 
-private data class Preview(val bitmap: Bitmap, val report: RenderReport, val decoded: String)
+/** [decoded] is what a reader really gets from the picture; null when it cannot be read. */
+private data class Preview(val bitmap: Bitmap, val report: RenderReport, val decoded: String?)
 
 /** Builds the starting content for a route made by [editorRoute]. Extra drafts are bulk packet labels. */
 private suspend fun load(graph: com.stockregister.app.AppGraph, parts: List<String>, manualId: String): List<LabelDraft> {
@@ -67,6 +68,9 @@ private suspend fun load(graph: com.stockregister.app.AppGraph, parts: List<Stri
         "RECEIPT" -> listOf(linked(LabelTarget.Receipt(parts[1], parts[2])))
         "LOCATION" -> listOf(linked(LabelTarget.Location(parts[1], parts[2])))
         "PACKET" -> listOf(linked(LabelTarget.Packet(parts[1], parts[2], parts[3])))
+        "ITEMS" -> parts.drop(1).map { linked(LabelTarget.Item(it)) }
+        "RECEIPTS" -> graph.db.stock().stock(parts[1]).map { it.balance.receiptId }.distinct()
+            .map { linked(LabelTarget.Receipt(parts[1], it)) }
         "PACKETS" -> graph.db.stock().stock(parts[1]).filter { it.packetSerial != null }.distinctBy { it.balance.packetKey }
             .map { linked(LabelTarget.Packet(parts[1], it.balance.receiptId, it.balance.packetKey)) }
         else -> {
@@ -135,13 +139,13 @@ fun LabelEditor(route: String) {
     val preview by produceState<Preview?>(null, spec) {
         value = spec?.let {
             withContext(Dispatchers.Default) {
-                val (bitmap, report) = graph.renderer.bitmap(it, 203)
-                Preview(bitmap, report, QrCodec.decode(bitmap) ?: it.payload)
+                val (bitmap, report) = graph.renderer.bitmap(it)
+                Preview(bitmap, report, QrCodec.decode(bitmap))
             }
         }
     }
-    val places = if (spec != null) SheetLayout.place(spec, draft!!.sheet(), draft.sheet().copies * (1 + others.size)) else emptyList()
-    val blocked = spec == null || places.isEmpty() || preview?.report?.density == Density.TOO_DENSE
+    val places = if (spec != null && draft!!.paperValid) SheetLayout.place(spec, draft.sheet(), draft.sheet().copies * (1 + others.size)) else emptyList()
+    val blocked = spec == null || places.isEmpty() || preview == null || preview?.decoded != spec.payload || preview?.report?.density == Density.TOO_DENSE
 
     val exported = stringResource(R.string.done_exported)
     val printFailed = stringResource(R.string.err_print)
@@ -192,7 +196,7 @@ fun LabelEditor(route: String) {
                 Image(shown.bitmap.asImageBitmap(), null,
                     Modifier.fillMaxWidth().heightIn(max = 260.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant).testTag("preview"),
                     contentScale = ContentScale.Fit)
-                if (shown.report.density == Density.TOO_DENSE) Text(stringResource(R.string.err_dense), color = MaterialTheme.colorScheme.error)
+                if (shown.report.density == Density.TOO_DENSE || shown.decoded != spec.payload) Text(stringResource(R.string.err_dense), color = MaterialTheme.colorScheme.error)
                 if (shown.report.density == Density.DENSE) Text(stringResource(R.string.warn_dense), color = MaterialTheme.colorScheme.error)
                 if (shown.report.clipped) Text(stringResource(R.string.warn_clipped), color = MaterialTheme.colorScheme.error)
                 if (places.isEmpty()) Text(stringResource(R.string.err_fit), color = MaterialTheme.colorScheme.error)
@@ -264,8 +268,37 @@ fun LabelEditor(route: String) {
                 Field(draft.widthMm, { update(draft.copy(widthMm = it)) }, stringResource(R.string.width_mm), Modifier.weight(1f))
                 Field(draft.heightMm, { update(draft.copy(heightMm = it)) }, stringResource(R.string.height_mm), Modifier.weight(1f))
             }
-            Picker(stringResource(R.string.paper), listOf(false to stringResource(R.string.paper_a4), true to stringResource(R.string.paper_roll)),
-                draft.roll, { update(draft.copy(roll = it)) })
+            Picker(
+                stringResource(R.string.paper),
+                Paper.entries.map {
+                    it to when (it) {
+                        Paper.ROLL -> stringResource(R.string.paper_roll)
+                        Paper.CUSTOM -> stringResource(R.string.size_custom)
+                        else -> it.label
+                    }
+                },
+                draft.paper, { update(draft.copy(paper = it)) }, tag = "paper",
+            )
+            if (draft.paper == Paper.CUSTOM) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Field(draft.pageWidthMm, { update(draft.copy(pageWidthMm = it)) }, stringResource(R.string.page_width_mm), Modifier.weight(1f))
+                    Field(draft.pageHeightMm, { update(draft.copy(pageHeightMm = it)) }, stringResource(R.string.page_height_mm), Modifier.weight(1f))
+                }
+                if (!draft.paperValid) ErrorText(stringResource(R.string.err_page_size))
+            }
+            if (!draft.roll) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.landscape), Modifier.weight(1f))
+                    Switch(draft.landscape, { update(draft.copy(landscape = it)) })
+                }
+                val perPage = if (spec != null && draft.paperValid) SheetLayout.columns(spec, draft.sheet()) * SheetLayout.rows(spec, draft.sheet()) else 0
+                if (perPage > 0) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.per_page, perPage), Modifier.weight(1f).testTag("per_page"))
+                    if (others.isEmpty()) TextButton({ update(draft.copy(copies = perPage.toString(), start = "1")) }, Modifier.testTag("fill_page")) {
+                        Text(stringResource(R.string.fill_page))
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field(draft.copies, { update(draft.copy(copies = it)) }, stringResource(R.string.copies), Modifier.weight(1f))
                 if (!draft.roll) Field(draft.start, { update(draft.copy(start = it)) }, stringResource(R.string.start_position), Modifier.weight(1f))
@@ -303,7 +336,7 @@ fun LabelEditor(route: String) {
             }, Modifier.weight(1f), enabled = !blocked) { Text(stringResource(R.string.bt_print)) }
         }
         BigButton(stringResource(R.string.print), {
-            makePdf { file -> context.activity()?.let { Output.print(it, file, draft.title) } }
+            makePdf { file -> context.activity()?.let { Output.print(it, file, draft.title.ifBlank { "Labels" }, draft.sheet(), spec!!, SheetLayout.pages(places)) } }
         }, enabled = !blocked, tag = "print")
         TextButton({ naming = true; templateName = draft.title }) { Text(stringResource(R.string.save_template)) }
     }

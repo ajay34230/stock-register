@@ -2,6 +2,7 @@ package com.stockregister.app.ui.qr
 
 import android.net.Uri
 import com.stockregister.app.print.LabelSpec
+import com.stockregister.app.print.Paper
 import com.stockregister.app.print.PrintLine
 import com.stockregister.app.print.SheetSpec
 import com.stockregister.app.qr.QrPayload
@@ -17,7 +18,10 @@ data class LabelDraft(
     val fields: List<DraftField> = emptyList(),
     val widthMm: String = "70",
     val heightMm: String = "40",
-    val roll: Boolean = false,
+    val paper: Paper = Paper.A4,
+    val pageWidthMm: String = "210",
+    val pageHeightMm: String = "297",
+    val landscape: Boolean = false,
     val copies: String = "1",
     val start: String = "1",
     val marginMm: String = "7",
@@ -26,13 +30,28 @@ data class LabelDraft(
     val logo: String = "",
 ) {
     fun toJson(): String = JSONObject()
-        .put("title", title).put("w", widthMm).put("h", heightMm).put("roll", roll).put("copies", copies)
+        .put("title", title).put("w", widthMm).put("h", heightMm).put("paper", paper.name).put("pw", pageWidthMm).put("ph", pageHeightMm).put("land", landscape).put("copies", copies)
         .put("start", start).put("margin", marginMm).put("gap", gapMm).put("font", fontPt).put("logo", logo)
         .put("fields", JSONArray(fields.map { JSONObject().put("k", it.key).put("v", it.value).put("p", it.print).put("q", it.inQr) }))
         .toString()
 
+    val roll: Boolean get() = paper == Paper.ROLL
+
+    /** Page size as printed, or null when a custom size is missing or out of range. */
+    private fun page(): Pair<Float, Float>? {
+        val portrait = if (paper != Paper.CUSTOM) paper.widthMm to paper.heightMm else {
+            val range = Paper.MIN_MM..Paper.MAX_MM
+            val w = pageWidthMm.toFloatOrNull()?.takeIf { it in range } ?: return null
+            val h = pageHeightMm.toFloatOrNull()?.takeIf { it in range } ?: return null
+            w to h
+        }
+        return if (landscape) portrait.second to portrait.first else portrait
+    }
+
+    val paperValid: Boolean get() = roll || page() != null
+
     fun sheet(): SheetSpec = SheetSpec(
-        page = if (roll) null else 210f to 297f,
+        page = if (roll) null else page() ?: (Paper.A4.widthMm to Paper.A4.heightMm),
         marginMm = marginMm.toFloatOrNull()?.coerceIn(0f, 50f) ?: 7f,
         gapMm = gapMm.toFloatOrNull()?.coerceIn(0f, 30f) ?: 2.5f,
         copies = copies.toIntOrNull()?.coerceIn(1, 500) ?: 1,
@@ -59,7 +78,9 @@ data class LabelDraft(
             val o = JSONObject(text)
             val array = o.getJSONArray("fields")
             LabelDraft(
-                title = o.getString("title"), widthMm = o.getString("w"), heightMm = o.getString("h"), roll = o.getBoolean("roll"),
+                title = o.getString("title"), widthMm = o.getString("w"), heightMm = o.getString("h"),
+                paper = Paper.valueOf(o.getString("paper")), pageWidthMm = o.getString("pw"), pageHeightMm = o.getString("ph"),
+                landscape = o.getBoolean("land"),
                 copies = o.getString("copies"), start = o.getString("start"), marginMm = o.getString("margin"),
                 gapMm = o.getString("gap"), fontPt = o.getInt("font"), logo = o.getString("logo"),
                 fields = (0 until array.length()).map {

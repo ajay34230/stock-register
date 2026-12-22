@@ -121,7 +121,9 @@ Generated: 2026-12-22T10:30:00+05:30"""
     /** A4 sheets and a thermal roll, checked page by page by tools/decode_check.py. */
     @Test fun pdfSheetsHoldEveryCopy() {
         val dir = File("build/qr").apply { mkdirs() }
-        for ((name, sheet) in listOf("a4" to SheetSpec(marginMm = 7f, gapMm = 2.5f, copies = 25, startPosition = 2), "roll" to SheetSpec(page = null, copies = 3))) {
+        for ((name, sheet) in listOf("a4" to SheetSpec(marginMm = 7f, gapMm = 2.5f, copies = 25, startPosition = 2), "roll" to SheetSpec(page = null, copies = 3),
+            "a3-landscape" to SheetSpec(page = 420f to 297f, marginMm = 7f, gapMm = 2.5f, copies = 42),
+            "a5" to SheetSpec(page = 148f to 210f, marginMm = 7f, gapMm = 2.5f, copies = 12), "custom" to SheetSpec(page = 100f to 150f, marginMm = 5f, copies = 5))) {
             val file = File(dir, "$name.pdf")
             file.outputStream().use { Output.writePdf(renderer, listOf(spec(example, 63.5f, 38.1f)), sheet, it) }
             File(dir, "$name.txt").writeText("${sheet.copies}\n=====\n$example")

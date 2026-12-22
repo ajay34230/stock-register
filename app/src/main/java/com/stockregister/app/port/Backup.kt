@@ -222,7 +222,8 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
         journal.writeText("swap")
         checkpoint(SwapStep.JOURNAL)
         return try {
-            sidecars(liveDb).forEach { it.delete() }
+            // The log goes with its database: another connection may have blocked the checkpoint above.
+            sidecars(liveDb).forEach { move(it, File(rollback, it.name.replaceFirst(liveDb.name, "stock.db"))) }
             move(liveDb, File(rollback, "stock.db"))
             move(Photos.dir(context), File(rollback, "photos"))
             checkpoint(SwapStep.OLD_MOVED)
@@ -245,11 +246,21 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
 
     /** Must run before the database is opened. An unfinished restore is undone. */
     fun recover() {
-        if (!journal.exists()) return
+        if (!journal.exists()) {
+            work.deleteRecursively() // a staged backup that was never confirmed
+            return
+        }
         val oldDb = File(rollback, "stock.db")
+        val oldLogs = sidecars(oldDb)
         if (oldDb.exists()) {
+            // The live path now holds the new database, or nothing: drop it before its log can be mistaken for ours.
             sidecars(liveDb).forEach { it.delete() }
+            liveDb.delete()
+            oldLogs.forEach { move(it, File(it.path.replaceFirst(oldDb.path, liveDb.path))) }
             move(oldDb, liveDb)
+        } else {
+            // Stopped before the database itself moved, or after it was already put back.
+            oldLogs.forEach { move(it, File(it.path.replaceFirst(oldDb.path, liveDb.path))) }
         }
         // The old photo folder was moved only after the old database, so its presence is reliable.
         val oldPhotos = File(rollback, "photos")

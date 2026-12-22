@@ -1,6 +1,8 @@
 package com.stockregister.app.ui
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -19,6 +21,24 @@ import kotlinx.coroutines.launch
 
 val LocalGraph = staticCompositionLocalOf<AppGraph> { error("No AppGraph") }
 val LocalNav = staticCompositionLocalOf<NavHostController> { error("No navigation") }
+
+/** Local date that follows midnight and clock changes while the screen stays open. */
+@Composable
+fun rememberToday(): java.time.LocalDate {
+    val graph = LocalGraph.current
+    var today by remember { mutableStateOf(graph.clock.today()) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        today = graph.clock.today()
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            today = graph.clock.today()
+        }
+    }
+    return today
+}
 
 fun amount(micro: Long, unit: String) = "${Qty.format(micro)} $unit"
 

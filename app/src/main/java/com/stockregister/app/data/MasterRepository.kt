@@ -70,10 +70,13 @@ class MasterRepository(private val db: AppDatabase, private val clock: AppClock 
         MasterResult.Saved(item.id)
     }
 
-    suspend fun setArchived(itemId: String, archived: Boolean) = db.withTransaction {
-        val item = db.items().get(itemId) ?: return@withTransaction
+    /** Returns false, changing nothing, while the item still has stock: archived items leave every list and total. */
+    suspend fun setArchived(itemId: String, archived: Boolean): Boolean = db.withTransaction {
+        val item = db.items().get(itemId) ?: return@withTransaction false
+        if (archived && db.stock().stock(itemId).any { it.balance.qtyMicro > 0 }) return@withTransaction false
         db.items().update(item.copy(archived = archived, updatedAt = clock.now()))
         audit("item", itemId, "archived", item.archived.toString(), archived.toString())
+        true
     }
 
     /** Descriptive receipt fields only. Quantity, unit and factor stay as posted. */

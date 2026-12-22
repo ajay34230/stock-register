@@ -22,6 +22,7 @@ import com.stockregister.app.data.LabelKind
 import com.stockregister.app.qr.QrPayload
 import com.stockregister.app.qr.QrPayload.Key
 import com.stockregister.app.qr.Resolution
+import com.stockregister.app.stock.Allocation
 import com.stockregister.app.ui.*
 import com.stockregister.app.ui.components.*
 import com.stockregister.app.ui.inventory.Photo
@@ -109,6 +110,10 @@ fun ResultScreen() {
     val parsed = remember(text) { QrPayload.parse(text) }
     val valid = parsed as? QrPayload.Parsed.Valid
     var showPrinted by rememberSaveable { mutableStateOf(false) }
+    val low by produceState(false, text) {
+        val item = (valid?.let { graph.labels.resolve(it) } as? Resolution.Match)?.item ?: return@produceState
+        graph.db.items().summary(item.id, graph.today()).collect { value = it?.isLow == true }
+    }
     val resolution by produceState<Resolution?>(null, text) { value = valid?.let { graph.labels.resolve(it) } }
 
     Page(stringResource(R.string.scan_result), onBack = { nav.popBackStack() }) {
@@ -150,7 +155,9 @@ fun ResultScreen() {
                     if (isExpired(expiry, graph.clock.today())) add(Status.EXPIRED)
                     else if (expiry <= graph.soon()) add(Status.EXPIRING)
                 }
-                if (live) add(if (map[Key.QUANTITY] == "0") Status.ZERO else Status.AVAILABLE)
+                val free = match?.rows?.any { Allocation.eligible(listOf(it), graph.clock.today()).isNotEmpty() } == true
+                if (live) add(if (free) Status.AVAILABLE else Status.ZERO)
+                if (live && low) add(Status.LOW)
                 if (live) match!!.rows.forEach {
                     if (it.balance.status.name == "DAMAGED") add(Status.DAMAGED)
                     if (it.balance.status.name == "QUARANTINE") add(Status.QUARANTINE)
@@ -194,6 +201,14 @@ fun ResultScreen() {
                         }
                         nav.navigate(route)
                     }) { Text(stringResource(R.string.reprint)) }
+                }
+            }
+            if (live) {
+                val free = Allocation.eligible(match!!.rows, graph.clock.today()).sumOf { it.balance.qtyMicro }
+                val all = match.rows.sumOf { it.balance.qtyMicro }
+                SectionCard(stringResource(R.string.tbl_stock)) {
+                    KeyValue(stringResource(R.string.status_available), amount(free, match.item.baseUnit), highlight = true)
+                    KeyValue(stringResource(R.string.status_held), amount(all - free, match.item.baseUnit))
                 }
             }
             FieldTables(shown)

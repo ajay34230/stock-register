@@ -2,6 +2,12 @@ package com.stockregister.app.ui.scan
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import android.util.Size
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -76,6 +82,10 @@ private fun Camera(torch: Boolean, onCode: (String) -> Unit, onFailed: () -> Uni
     DisposableEffect(owner) {
         val main = ContextCompat.getMainExecutor(context)
         try {
+            // The default 640 × 480 is too coarse for dense labels.
+            controller.imageAnalysisResolutionSelector = ResolutionSelector.Builder()
+                .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+                .build()
             controller.imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
             controller.setImageAnalysisAnalyzer(executor) { image ->
                 if (done.get()) image.close() else {
@@ -101,8 +111,9 @@ private fun Camera(torch: Boolean, onCode: (String) -> Unit, onFailed: () -> Uni
     AndroidView({ PreviewView(it).apply { this.controller = controller } }, Modifier.fillMaxSize())
 }
 
+/** With [countSession], codes go back to that stock count instead of the result page. */
 @Composable
-fun ScanScreen() {
+fun ScanScreen(countSession: String? = null) {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val context = LocalContext.current
@@ -110,31 +121,47 @@ fun ScanScreen() {
     var granted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
+    var refused by rememberSaveable { mutableStateOf(false) }
     var torch by rememberSaveable { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var notFound by remember { mutableStateOf(false) }
 
     fun show(text: String) {
+        if (countSession != null) {
+            graph.countScan.value = text
+            nav.popBackStack()
+            return
+        }
         graph.scanned.value = text
         nav.navigate("result") { launchSingleTop = true }
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; refused = !it }
+    // The permission may have been changed in the phone settings meanwhile.
+    LifecycleResumeEffect(Unit) {
+        granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        onPauseOrDispose { }
+    }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             val text = withContext(Dispatchers.Default) { decodePicture(context.applicationContext, uri) }
             if (text == null) notFound = true else show(text)
         }
     }
-    LaunchedEffect(Unit) { if (!granted) permission.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(Unit) { if (!granted && !refused) permission.launch(Manifest.permission.CAMERA) }
 
-    Page(stringResource(R.string.tab_scan), scroll = false) {
+    Page(stringResource(if (countSession == null) R.string.tab_scan else R.string.count_scan),
+        onBack = if (countSession == null) null else ({ nav.popBackStack(); Unit }), scroll = false) {
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) {
             when {
                 failed -> Empty(stringResource(R.string.camera_failed))
                 !granted -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Empty(stringResource(R.string.camera_needed))
                     Button({ permission.launch(Manifest.permission.CAMERA) }) { Text(stringResource(R.string.camera_allow)) }
+                    // Android stops showing its question after repeated refusals.
+                    if (refused) TextButton({
+                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+                    }) { Text(stringResource(R.string.open_settings)) }
                 }
                 else -> {
                     Camera(torch, ::show) { failed = true }
@@ -154,7 +181,7 @@ fun ScanScreen() {
                 notFound = false
                 gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(stringResource(R.string.from_gallery)) }
-            OutlinedButton({ searching = true }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(stringResource(R.string.manual_search)) }
+            if (countSession == null) OutlinedButton({ searching = true }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(stringResource(R.string.manual_search)) }
         }
     }
     if (searching) ItemChooser({ searching = false }) { searching = false; nav.navigate("item/${it.id}") }

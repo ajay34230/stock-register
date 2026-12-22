@@ -68,7 +68,9 @@ object PdfTable {
 
         fun endPage() {
             canvas.drawText(page.toString(), bitmap.width - margin - body.measureText(page.toString()), bitmap.height - margin / 2, body)
-            pdf.addPage(PAGE_W, PAGE_H, bitmap)
+            pdf.addPage(PAGE_W, PAGE_H, bitmap.width, bitmap.height) { top, strip ->
+                Canvas(strip).drawBitmap(bitmap, 0f, -top.toFloat(), null)
+            }
         }
 
         startPage()

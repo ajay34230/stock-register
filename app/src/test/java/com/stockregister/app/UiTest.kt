@@ -128,6 +128,9 @@ class UiTest {
             rule.onAllNodes(hasTestTag("decoded") and hasText("Quantity: 25", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
         rule.onNodeWithTag("print").performScrollTo().assertIsEnabled()
+        rule.onNodeWithTag("fill_page").performScrollTo(); shot("17-paper")
+        rule.onNodeWithTag("fill_page").performClick()
+        await(hasText("Labels: 12", substring = true))
         rule.onNodeWithTag("preview").performScrollTo(); shot("10-label-editor")
         assertEquals(0, kotlinx.coroutines.runBlocking { f.db.items().all().size })
     }
@@ -160,5 +163,33 @@ class UiTest {
         shot("15-settings-data")
         rule.onNodeWithText("Import from Excel").performClick()
         await(hasText("Choose an Excel file"))
+    }
+
+    /** Tapping a tab always leads to that tab's own first page. */
+    @Test fun tabsAndHomeCardsLeadToTheirOwnPage() {
+        val item = f.item("Basmati Rice", min = "50"); f.receive(item, "25", "kg")
+        start()
+        tap("tab_inventory"); await(hasTestTag("item_Basmati Rice")); tap("item_Basmati Rice"); await(hasTestTag("available"))
+        tap("tab_inventory"); await(hasTestTag("search"))
+        tap("item_Basmati Rice"); await(hasTestTag("available"))
+        tap("tab_home"); await(hasTestTag("stat_LOW"))
+        tap("stat_LOW"); await(hasTestTag("search"))
+    }
+
+    /** An unreadable count must not leave an earlier number behind. */
+    @Test fun unreadableCountIsNotCounted() {
+        val item = f.item("Basmati Rice"); f.receive(item, "25", "kg")
+        val id = kotlinx.coroutines.runBlocking { f.counts.start(com.stockregister.app.data.UNASSIGNED_LOCATION_ID) }
+        lateinit var nav: androidx.navigation.NavHostController
+        rule.setContent { StockTheme(false) { AppRoot(graph) { nav = it } } }
+        rule.waitForIdle()
+        rule.runOnUiThread { nav.navigate("count/$id") }
+        await(hasTestTag("count"))
+        fun counted() = kotlinx.coroutines.runBlocking { f.db.counts().lines(id).single().countedMicro }
+        rule.onNodeWithTag("count").performTextReplacement("24")
+        rule.waitUntil(10_000) { counted() == f.q("24") }
+        rule.onNodeWithTag("count").performTextReplacement("24x")
+        rule.waitUntil(10_000) { counted() == null }
+        shot("16-count")
     }
 }

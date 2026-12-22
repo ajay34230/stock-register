@@ -19,6 +19,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.stockregister.app.R
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.navigation.NavHostController
 import androidx.navigation.navArgument
 import com.stockregister.app.AppGraph
@@ -28,6 +29,7 @@ import com.stockregister.app.ui.count.CountHome
 import com.stockregister.app.ui.reports.ReportScreen
 import com.stockregister.app.ui.reports.ReportsHome
 import com.stockregister.app.ui.count.CountScreen
+import com.stockregister.app.ui.qr.BulkScreen
 import com.stockregister.app.ui.qr.LabelEditor
 import com.stockregister.app.ui.qr.QrHome
 import com.stockregister.app.ui.qr.TargetScreen
@@ -57,11 +59,19 @@ enum class Tab(val route: String, @StringRes val label: Int, @DrawableRes val ic
     SETTINGS("settings", R.string.settings, R.drawable.ic_settings),
 }
 
-/** Switches bottom tab, keeping each tab's own state. */
-fun NavHostController.openTab(tab: Tab) = navigate(tab.route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+/**
+ * Switches bottom tab. A tab that is already open returns to its first page. Otherwise its last state comes
+ * back, unless [fresh] asks for the first page.
+ */
+fun NavHostController.openTab(tab: Tab, fresh: Boolean = false) {
+    if (currentDestination?.route == tab.route) return
+    // Home is always at the bottom of the stack; leaving through it still saves the tab being left.
+    if (popBackStack(tab.route, inclusive = false, saveState = tab == Tab.HOME)) return
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = !fresh }
+        launchSingleTop = true
+        restoreState = !fresh
+    }
 }
 
 @Composable
@@ -70,6 +80,9 @@ fun AppRoot(graph: AppGraph, onNavReady: (NavHostController) -> Unit = {}) {
     LaunchedEffect(nav) { onNavReady(nav) }
     val entry by nav.currentBackStackEntryAsState()
     val current = entry?.destination?.route
+    // Pages opened from a tab keep that tab highlighted.
+    var tabRoute by rememberSaveable { mutableStateOf(Tab.HOME.route) }
+    LaunchedEffect(current) { if (Tab.entries.any { it.route == current }) tabRoute = current!! }
     val snackbar = remember { SnackbarHostState() }
     val message by graph.message.collectAsState()
     LaunchedEffect(message) {
@@ -86,7 +99,7 @@ fun AppRoot(graph: AppGraph, onNavReady: (NavHostController) -> Unit = {}) {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(
                             modifier = Modifier.testTag("tab_${tab.route}"),
-                            selected = current == tab.route,
+                            selected = tabRoute == tab.route,
                             onClick = { nav.openTab(tab) },
                             icon = { Icon(painterResource(tab.icon), contentDescription = null) },
                             label = {
@@ -118,9 +131,13 @@ fun AppRoot(graph: AppGraph, onNavReady: (NavHostController) -> Unit = {}) {
                 composable("editor/{route}") { LabelEditor(it.arguments!!.getString("route")!!) }
                 composable("receive?item={item}", listOf(navArgument("item") { nullable = true })) { ReceiveScreen(it.arguments?.getString("item")) }
                 composable("move/{type}/{id}") { MoveScreen(OpType.valueOf(it.arguments!!.getString("type")!!), it.arguments!!.getString("id")!!) }
-                composable("history?item={item}", listOf(navArgument("item") { defaultValue = "" })) { HistoryScreen(it.arguments?.getString("item").orEmpty()) }
+                composable("history?item={item}&type={type}", listOf("item", "type").map { name -> navArgument(name) { defaultValue = "" } }) {
+                    HistoryScreen(it.arguments?.getString("item").orEmpty(), it.arguments?.getString("type").orEmpty())
+                }
                 composable("op/{id}") { OpScreen(it.arguments!!.getString("id")!!) }
                 composable("count") { CountHome() }
+                composable("countScan/{id}") { entry -> ScanScreen(countSession = entry.arguments!!.getString("id")!!) }
+                composable("bulk") { BulkScreen() }
                 composable("count/{id}") { CountScreen(it.arguments!!.getString("id")!!) }
                 composable("locations") { LocationsScreen() }
                 composable("units") { UnitsScreen() }

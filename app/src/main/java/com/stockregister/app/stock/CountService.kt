@@ -26,6 +26,33 @@ class CountService(private val db: AppDatabase, private val stock: StockService,
         id
     }
 
+    /** What a scanned label means for a count. */
+    sealed interface Scan {
+        /** A tracked packet, now counted as present in full. */
+        data class Counted(val receiptId: String) : Scan
+        data object AlreadyCounted : Scan
+        /** Another kind of label: the user types the quantity for these receipts. */
+        data class EnterQuantity(val receiptIds: Set<String>) : Scan
+        data object NotHere : Scan
+    }
+
+    suspend fun scan(sessionId: String, label: Label): Scan = db.withTransaction {
+        val lines = counts.lines(sessionId)
+        if (label.kind == LabelKind.PACKET) {
+            val line = lines.firstOrNull { it.packetKey == label.packetId } ?: return@withTransaction Scan.NotHere
+            if (line.countedMicro != null) return@withTransaction Scan.AlreadyCounted
+            counts.putLine(line.copy(countedMicro = line.expectedMicro))
+            return@withTransaction Scan.Counted(line.receiptId)
+        }
+        val ids = when (label.kind) {
+            LabelKind.RECEIPT -> setOf(label.receiptId)
+            LabelKind.BATCH -> db.stock().receipts(label.itemId!!).filter { it.batch == label.batch }.map { it.id }.toSet()
+            else -> label.itemId?.let { id -> db.stock().receipts(id).map { it.id }.toSet() }.orEmpty()
+        }
+        val here = lines.map { it.receiptId }.filter { it in ids }.toSet()
+        if (here.isEmpty()) Scan.NotHere else Scan.EnterQuantity(here)
+    }
+
     /** [countedMicro] null returns the line to "not counted". */
     suspend fun setCounted(line: CountLine, countedMicro: Long?) {
         require(countedMicro == null || countedMicro in 0..Qty.MAX_ENTRY)

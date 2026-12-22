@@ -191,4 +191,41 @@ class PortTest {
         assertEquals(f.q("8"), live.total())
         live.db.close()
     }
+
+    /** Entries that were still only in the write-ahead log when a restore was cut off come back with their database. */
+    @Test fun rollbackKeepsEntriesStillInTheWriteAheadLog() = runBlocking {
+        val (live, file, _) = setUpBackup()
+        val path = f.context.getDatabasePath(name)
+        Backup(f.context, name).stage(file.inputStream())
+        val item = live.db.items().all().single().id
+        StockService(live.db, f.clock).receive(UUID.randomUUID().toString(),
+            ReceiveRequest(item, f.q("2"), "kg", com.stockregister.app.data.UNASSIGNED_LOCATION_ID, "2026-12-22"))
+        val expected = live.total()
+        val oldDb = path.readBytes()
+        val oldLog = File(path.path + "-wal").readBytes()
+        assertTrue(oldLog.isNotEmpty())
+        assertTrue(runCatching { Backup(f.context, name).apply(live.db, stopAt = SwapStep.NEW_MOVED) }.isFailure)
+        // The state left behind when the checkpoint could not finish before the files were moved.
+        val rollback = File(f.context.filesDir, "restore/rollback")
+        File(rollback, "stock.db").writeBytes(oldDb)
+        File(rollback, "stock.db-wal").writeBytes(oldLog)
+        File(rollback, "stock.db-shm").delete()
+        Backup(f.context, name).recover()
+        val after = open()
+        assertEquals(expected, after.total())
+        after.db.close()
+    }
+
+    @Test fun hugeExponentInANumberIsRefused() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z ->
+            listOf(
+                "xl/workbook.xml" to """<workbook xmlns:r="r"><sheets><sheet name="Items" sheetId="1" r:id="rId1"/></sheets></workbook>""",
+                "xl/_rels/workbook.xml.rels" to """<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>""",
+                "xl/worksheets/sheet1.xml" to """<worksheet><sheetData><row r="1"><c r="A1"><v>1E+300000000</v></c></row></sheetData></worksheet>""",
+            ).forEach { z.putNextEntry(ZipEntry(it.first)); z.write(it.second.toByteArray()) }
+        }
+        val error = runCatching { XlsxReader.read(out.toByteArray().inputStream()) }.exceptionOrNull()
+        assertEquals(BadSpreadsheet.Reason.MALFORMED, (error as? BadSpreadsheet)?.reason)
+    }
 }

@@ -28,6 +28,9 @@ class AppGraph(val context: Context, val db: AppDatabase, val clock: AppClock = 
     /** Text of the last scanned code, shown by the result screen. */
     val scanned = MutableStateFlow("")
 
+    /** A code scanned for an open stock count. */
+    val countScan = MutableStateFlow<String?>(null)
+
     /** One-shot confirmation shown by the root scaffold. */
     val message = MutableStateFlow<String?>(null)
 

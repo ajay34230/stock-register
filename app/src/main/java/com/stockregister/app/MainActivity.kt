@@ -11,7 +11,9 @@ import com.stockregister.app.ui.AppRoot
 import com.stockregister.app.ui.settings.RESTORE_RESULT
 import com.stockregister.app.sys.Reminders
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.stockregister.app.ui.theme.StockTheme
 
 class MainActivity : AppCompatActivity() {
@@ -23,7 +25,12 @@ class MainActivity : AppCompatActivity() {
             val ok = intent.getBooleanExtra(RESTORE_RESULT, false)
             graph.message.value = getString(if (ok) R.string.restore_ok else R.string.restore_failed)
         }
-        lifecycleScope.launch { Reminders.schedule(applicationContext, graph.db.master().setting(Reminders.ENABLED) == "on") }
+        lifecycleScope.launch {
+            val on = graph.db.master().setting(Reminders.ENABLED) == "on"
+            Reminders.schedule(applicationContext, on)
+            // Catches up when the daily job was held back, or after a restore or a clock change.
+            if (on) withContext(Dispatchers.IO) { Reminders.run(applicationContext, graph.db, graph.clock.today()) }
+        }
         setContent {
             val settings by graph.db.master().settings().collectAsState(emptyList())
             val dark = when (settings.firstOrNull { it.key == "theme" }?.value) {

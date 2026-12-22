@@ -17,6 +17,10 @@ class ImagePdf(private val out: OutputStream) {
     private val pages = mutableListOf<Int>()
     private var next = 3 // 1 is the catalogue and 2 the page tree, both written last.
 
+    private companion object {
+        const val STRIP = 512
+    }
+
     init {
         write("%PDF-1.4\n")
     }
@@ -39,32 +43,42 @@ class ImagePdf(private val out: OutputStream) {
         write("endobj\n")
     }
 
-    private fun compress(bitmap: Bitmap): ByteArray {
+    /** Asks [draw] for one strip at a time, so a large page never needs one large bitmap. */
+    private fun compress(width: Int, height: Int, draw: (Int, Bitmap) -> Unit): ByteArray {
         val bytes = ByteArrayOutputStream()
-        val deflater = Deflater(Deflater.BEST_COMPRESSION)
+        val deflater = Deflater(Deflater.DEFAULT_COMPRESSION)
+        val strip = Bitmap.createBitmap(width, minOf(STRIP, height), Bitmap.Config.ARGB_8888)
+        val row = IntArray(width)
+        val grey = ByteArray(width)
         DeflaterOutputStream(bytes, deflater).use { zip ->
-            val row = IntArray(bitmap.width)
-            val grey = ByteArray(bitmap.width)
-            for (y in 0 until bitmap.height) {
-                bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
-                for (x in row.indices) {
-                    val p = row[x]
-                    grey[x] = ((Color.red(p) * 299 + Color.green(p) * 587 + Color.blue(p) * 114) / 1000).toByte()
+            for (top in 0 until height step STRIP) {
+                strip.eraseColor(Color.WHITE)
+                draw(top, strip)
+                for (y in 0 until minOf(STRIP, height - top)) {
+                    strip.getPixels(row, 0, width, 0, y, width, 1)
+                    for (x in row.indices) {
+                        val p = row[x]
+                        grey[x] = ((Color.red(p) * 299 + Color.green(p) * 587 + Color.blue(p) * 114) / 1000).toByte()
+                    }
+                    zip.write(grey)
                 }
-                zip.write(grey)
             }
         }
         deflater.end()
+        strip.recycle()
         return bytes.toByteArray()
     }
 
-    /** Page size in points (1/72 inch); the image is stretched to fill it. */
-    fun addPage(widthPt: Float, heightPt: Float, image: Bitmap) {
+    /**
+     * Page size in points (1/72 inch); the image fills it. [draw] receives the first pixel row of a white
+     * strip and paints that part of the page.
+     */
+    fun addPage(widthPt: Float, heightPt: Float, widthPx: Int, heightPx: Int, draw: (Int, Bitmap) -> Unit) {
         val imageId = next++
         val contentId = next++
         val pageId = next++
-        val data = compress(image)
-        obj(imageId, "<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} " +
+        val data = compress(widthPx, heightPx, draw)
+        obj(imageId, "<< /Type /XObject /Subtype /Image /Width $widthPx /Height $heightPx " +
             "/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${data.size} >>", data)
         val content = "q $widthPt 0 0 $heightPt 0 0 cm /Im0 Do Q".toByteArray(Charsets.US_ASCII)
         obj(contentId, "<< /Length ${content.size} >>", content)

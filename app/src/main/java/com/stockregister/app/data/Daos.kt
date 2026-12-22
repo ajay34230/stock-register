@@ -41,19 +41,20 @@ WHERE o.localDate BETWEEN :from AND :to
   AND (:itemId = '' OR m.itemId = :itemId)
   AND (:category = '' OR i.category = :category)
   AND (:batch = '' OR r.batch = :batch)
+  AND (:type = '' OR o.type = :type)
   AND (:locationId = '' OR m.fromLocationId = :locationId OR m.toLocationId = :locationId)
 ORDER BY m.seq DESC
 """
 
-/** filter: ALL, LOW, ZERO, EXPIRING, EXPIRED, IN_STOCK. sort: NAME, CODE, QTY, EXPIRY. */
+/** filter: ALL, ARCHIVED, LOW, ZERO, EXPIRING, EXPIRED, IN_STOCK. sort: NAME, CODE, QTY, EXPIRY. */
 private const val FILTERED = SUMMARY + """
-WHERE i.archived = 0
+WHERE i.archived = (:filter = 'ARCHIVED')
   AND (:category = '' OR i.category = :category)
   AND (:q = '' OR i.name LIKE '%' || :q || '%' ESCAPE '\' OR i.code LIKE '%' || :q || '%' ESCAPE '\'
     OR EXISTS(SELECT 1 FROM receipt s WHERE s.itemId = i.id AND (s.batch LIKE '%' || :q || '%' ESCAPE '\' OR s.supplier LIKE '%' || :q || '%' ESCAPE '\'))
     OR EXISTS(SELECT 1 FROM balance c JOIN location l ON l.id = c.locationId WHERE c.itemId = i.id AND l.name LIKE '%' || :q || '%' ESCAPE '\'))
 GROUP BY i.id
-HAVING :filter = 'ALL'
+HAVING :filter IN ('ALL', 'ARCHIVED')
   OR (:filter = 'LOW' AND i.minMicro > 0 AND availableMicro > 0 AND availableMicro <= i.minMicro)
   OR (:filter = 'ZERO' AND availableMicro = 0)
   OR (:filter = 'IN_STOCK' AND onHandMicro > 0)
@@ -180,9 +181,9 @@ interface StockDao {
     @Query("$STOCK ORDER BY b.itemId, r.expiryDate") suspend fun allStock(): List<StockRow>
 
     @Query(LEDGER + LEDGER_FILTER)
-    fun ledgerPage(from: String, to: String, itemId: String, category: String, batch: String, locationId: String): PagingSource<Int, LedgerRow>
+    fun ledgerPage(from: String, to: String, itemId: String, category: String, batch: String, locationId: String, type: String): PagingSource<Int, LedgerRow>
     @Query(LEDGER + LEDGER_FILTER)
-    suspend fun ledger(from: String, to: String, itemId: String, category: String, batch: String, locationId: String): List<LedgerRow>
+    suspend fun ledger(from: String, to: String, itemId: String, category: String, batch: String, locationId: String, type: String = ""): List<LedgerRow>
     @Query("$LEDGER WHERE m.opId = :opId ORDER BY m.seq") suspend fun ledgerForOp(opId: String): List<LedgerRow>
 
     /** Distinct operations today that have not been reversed. */

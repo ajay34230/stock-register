@@ -261,7 +261,6 @@
     <string name="width_mm">चौड़ाई (mm)</string>
     <string name="height_mm">ऊँचाई (mm)</string>
     <string name="paper">कागज़</string>
-    <string name="paper_a4">A4 शीट</string>
     <string name="paper_roll">थर्मल रोल (हर पेज पर एक)</string>
     <string name="copies">प्रतियाँ</string>
     <string name="start_position">इस स्थान से शुरू</string>
@@ -395,4 +394,27 @@
     <string name="rem_more">और %1$d</string>
     <string name="set_printer">डिफ़ॉल्ट प्रिंटर भाषा</string>
     <string name="set_labels">लेबल छपाई</string>
+    <string name="filter_archived">संग्रहित</string>
+    <string name="err_archive_stock">इस वस्तु का स्टॉक बाकी है। पहले उसे जारी या निपटान करें।</string>
+    <string name="edit_receipt">बैच विवरण बदलें</string>
+    <string name="edit_receipt_note">मात्रा यहाँ नहीं बदली जा सकती। हर बदलाव दर्ज होता है।</string>
+    <string name="open_settings">फ़ोन सेटिंग खोलें</string>
+    <string name="count_scan">स्कैन करके गिनें</string>
+    <string name="count_show_all">सभी दिखाएँ</string>
+    <string name="scan_counted">पैकेट गिना गया।</string>
+    <string name="scan_already">यह पैकेट पहले ही गिना जा चुका है।</string>
+    <string name="scan_not_here">इस लेबल का स्टॉक इस गिनती में नहीं है।</string>
+    <string name="scan_type_quantity">गिनी हुई मात्रा लिखें।</string>
+    <string name="qr_bulk">कई वस्तुओं के लेबल</string>
+    <string name="qr_bulk_text">चुनी गई हर वस्तु का एक लेबल।</string>
+    <string name="bulk_make">लेबल बनाएँ (%2$d में से %1$d)</string>
+    <string name="select_all">सभी चुनें</string>
+    <string name="all_receipts">सभी प्राप्तियाँ, हर एक का लेबल</string>
+    <string name="delete_template">यह टेम्पलेट हटाएँ?</string>
+    <string name="page_width_mm">पेज की चौड़ाई (mm)</string>
+    <string name="page_height_mm">पेज की ऊँचाई (mm)</string>
+    <string name="landscape">आड़ा पेज</string>
+    <string name="per_page">एक पेज पर %1$d लेबल आते हैं</string>
+    <string name="fill_page">पूरा पेज भरें</string>
+    <string name="err_page_size">पेज की भुजाएँ 20 से 420 mm हों।</string>
 </resources>

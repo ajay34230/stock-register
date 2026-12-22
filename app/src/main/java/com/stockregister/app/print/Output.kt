@@ -2,9 +2,7 @@ package com.stockregister.app.print
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -31,21 +29,20 @@ object Output {
         val pageW = sheet.page?.first ?: first.widthMm
         val pageH = sheet.page?.second ?: first.heightMm
         val perMm = DPI / 25.4f
-        val bitmap = Bitmap.createBitmap((pageW * perMm).toInt(), (pageH * perMm).toInt(), Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
         val pdf = ImagePdf(out)
-        try {
-            for (number in 0 until SheetLayout.pages(places)) {
-                bitmap.eraseColor(Color.WHITE)
-                places.forEachIndexed { i, p ->
-                    if (p.page == number) renderer.draw(canvas, all[i], perMm, p.xMm, p.yMm)
+        for (number in 0 until SheetLayout.pages(places)) {
+            val onPage = places.withIndex().filter { it.value.page == number }
+            pdf.addPage(pageW * PT_PER_MM, pageH * PT_PER_MM, (pageW * perMm).toInt(), (pageH * perMm).toInt()) { top, strip ->
+                val canvas = Canvas(strip)
+                canvas.translate(0f, -top.toFloat())
+                val from = top / perMm
+                val to = (top + strip.height) / perMm
+                onPage.forEach { (i, p) ->
+                    if (p.yMm <= to && p.yMm + first.heightMm >= from) renderer.draw(canvas, all[i], perMm, p.xMm, p.yMm)
                 }
-                pdf.addPage(pageW * PT_PER_MM, pageH * PT_PER_MM, bitmap)
             }
-            pdf.finish()
-        } finally {
-            bitmap.recycle()
         }
+        pdf.finish()
     }
 
     /** Files handed to other apps live in one cache folder exposed through FileProvider. */
@@ -59,13 +56,26 @@ object Output {
     }
 
     /** Hands a ready PDF to the Android print framework. [context] must be an activity. */
-    fun print(context: Context, pdf: File, jobName: String) {
+    fun print(context: Context, pdf: File, jobName: String, sheet: SheetSpec, label: LabelSpec, pages: Int) {
+        // Ask for the exact paper so the printer does not rescale the labels.
+        val (w, h) = sheet.page ?: (label.widthMm to label.heightMm)
+        fun mils(mm: Float) = Math.round(mm / 25.4f * 1000)
+        val media = listOf(
+            PrintAttributes.MediaSize.ISO_A3, PrintAttributes.MediaSize.ISO_A4, PrintAttributes.MediaSize.ISO_A5,
+            PrintAttributes.MediaSize.ISO_A6, PrintAttributes.MediaSize.NA_LETTER, PrintAttributes.MediaSize.NA_LEGAL,
+            PrintAttributes.MediaSize.NA_INDEX_4X6,
+        ).flatMap { listOf(it, it.asLandscape()) }.firstOrNull {
+            // Standard sizes are rounded differently by different makers; 1 mm is close enough to be the same paper.
+            kotlin.math.abs(it.widthMils - mils(w)) < 40 && kotlin.math.abs(it.heightMils - mils(h)) < 40
+        } ?: PrintAttributes.MediaSize("custom", "Custom", mils(w), mils(h))
+        val attributes = PrintAttributes.Builder().setMediaSize(media).setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+            .setColorMode(PrintAttributes.COLOR_MODE_MONOCHROME).build()
         val manager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
         manager.print(jobName, object : PrintDocumentAdapter() {
             override fun onLayout(old: PrintAttributes?, new: PrintAttributes, cancel: CancellationSignal, callback: LayoutResultCallback, extras: Bundle?) {
                 if (cancel.isCanceled) return callback.onLayoutCancelled()
                 callback.onLayoutFinished(
-                    PrintDocumentInfo.Builder(pdf.name).setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build(), old != new,
+                    PrintDocumentInfo.Builder(pdf.name).setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(pages).build(), old != new,
                 )
             }
 
@@ -77,6 +87,6 @@ object Output {
                     callback.onWriteFailed(e.message)
                 }
             }
-        }, null)
+        }, attributes)
     }
 }

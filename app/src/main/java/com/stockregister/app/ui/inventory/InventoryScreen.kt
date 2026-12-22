@@ -33,6 +33,7 @@ fun statusesOf(s: ItemSummary, soon: String): List<Status> = buildList {
 private val filters = listOf(
     "ALL" to R.string.filter_all, "IN_STOCK" to R.string.filter_in_stock, "LOW" to R.string.filter_low,
     "ZERO" to R.string.filter_zero, "EXPIRING" to R.string.filter_expiring, "EXPIRED" to R.string.filter_expired,
+    "ARCHIVED" to R.string.filter_archived,
 )
 
 /** Escapes LIKE wildcards so a search for "5%" means the text itself. */
@@ -47,10 +48,11 @@ fun InventoryScreen() {
     var category by rememberSaveable { mutableStateOf("") }
     val filter by graph.inventoryFilter.collectAsState()
     val categories by remember { graph.db.items().categories() }.collectAsState(emptyList())
-    val soon = remember { graph.soon() }
-    val pager = remember(query, sort, category, filter) {
+    val day = rememberToday()
+    val soon = day.plusDays(30).toString()
+    val pager = remember(query, sort, category, filter, day) {
         Pager(PagingConfig(pageSize = 30)) {
-            graph.db.items().page(graph.today(), soon, likeEscape(query), category, filter, sort)
+            graph.db.items().page(day.toString(), soon, likeEscape(query), category, filter, sort)
         }.flow
     }
     val items = pager.collectAsLazyPagingItems()

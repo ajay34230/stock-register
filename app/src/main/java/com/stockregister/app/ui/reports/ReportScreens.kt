@@ -66,9 +66,10 @@ fun ReportScreen(type: ReportType) {
     }
     val filter = ReportFilter(from, to, itemId, category, batch, location)
     val table by produceState<Table?>(null, filter) {
-        value = Reports(graph.db, context).build(type, filter, graph.today(), graph.soon())
+        value = withContext(Dispatchers.Default) { Reports(graph.db, context).build(type, filter, graph.today(), graph.soon()) }
     }
 
+    var working by remember { mutableStateOf(false) }
     val saved = stringResource(R.string.done_exported)
     val failed = stringResource(R.string.err_save)
 
@@ -76,17 +77,21 @@ fun ReportScreen(type: ReportType) {
     fun export(uri: android.net.Uri?, pdf: Boolean) {
         if (uri == null || table == null) return
         scope.launch {
+            working = true
             runCatching { withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)!!.use { write(it, pdf) } } }
                 .onSuccess { graph.message.value = saved }.onFailure { graph.message.value = failed }
+            working = false
         }
     }
     fun share(pdf: Boolean) = scope.launch {
+        working = true
         runCatching {
             val file = withContext(Dispatchers.IO) {
                 Output.shareFile(context, "${type.name.lowercase()}.${if (pdf) "pdf" else "xlsx"}").also { f -> f.outputStream().use { write(it, pdf) } }
             }
             Output.share(context, file, if (pdf) "application/pdf" else XLSX_MIME)
         }.onFailure { graph.message.value = failed }
+        working = false
     }
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { export(it, true) }
     val saveXlsx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(XLSX_MIME)) { export(it, false) }
@@ -108,13 +113,14 @@ fun ReportScreen(type: ReportType) {
         }
         val current = table ?: return@Page Empty(stringResource(R.string.loading))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton({ savePdf.launch("${type.name.lowercase()}.pdf") }, Modifier.weight(1f)) { Text(stringResource(R.string.export_pdf)) }
-            FilledTonalButton({ saveXlsx.launch("${type.name.lowercase()}.xlsx") }, Modifier.weight(1f)) { Text(stringResource(R.string.export_xlsx)) }
+            FilledTonalButton({ savePdf.launch("${type.name.lowercase()}.pdf") }, Modifier.weight(1f), enabled = !working) { Text(stringResource(R.string.export_pdf)) }
+            FilledTonalButton({ saveXlsx.launch("${type.name.lowercase()}.xlsx") }, Modifier.weight(1f), enabled = !working) { Text(stringResource(R.string.export_xlsx)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ share(true) }, Modifier.weight(1f)) { Text(stringResource(R.string.share_pdf)) }
-            OutlinedButton({ share(false) }, Modifier.weight(1f)) { Text(stringResource(R.string.share_xlsx)) }
+            OutlinedButton({ share(true) }, Modifier.weight(1f), enabled = !working) { Text(stringResource(R.string.share_pdf)) }
+            OutlinedButton({ share(false) }, Modifier.weight(1f), enabled = !working) { Text(stringResource(R.string.share_xlsx)) }
         }
+        if (working) LinearProgressIndicator(Modifier.fillMaxWidth())
         current.subtitle.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
         if (current.rows.isEmpty()) Empty(stringResource(R.string.report_empty))
         if (current.rows.size > SHOWN) Text(stringResource(R.string.report_more, SHOWN, current.rows.size))

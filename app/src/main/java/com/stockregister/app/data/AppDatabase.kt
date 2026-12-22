@@ -57,7 +57,8 @@ abstract class AppDatabase : RoomDatabase() {
 
         // No destructive migration is ever configured: an upgrade without a migration must fail, not erase.
         fun build(context: Context, name: String = NAME): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, name).addCallback(callback).build()
+            Room.databaseBuilder(context, AppDatabase::class.java, name)
+                .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING).addCallback(callback).build()
 
         fun inMemory(context: Context): AppDatabase =
             Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).addCallback(callback).build()

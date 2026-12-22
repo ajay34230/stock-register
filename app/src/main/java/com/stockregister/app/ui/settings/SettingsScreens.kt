@@ -20,7 +20,9 @@ import com.stockregister.app.stock.Reconciler
 import com.stockregister.app.ui.*
 import com.stockregister.app.ui.components.*
 import com.stockregister.app.ui.stock.LocationDialog
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 private fun Link(label: String, onClick: () -> Unit) {
@@ -73,7 +75,7 @@ fun SettingsScreen() {
         }
         SectionCard(stringResource(R.string.set_data)) {
             DataSection { label, click -> Link(label, click) }
-            Link(stringResource(R.string.set_check)) { scope.launch { checkResult = Reconciler.mismatches(graph.db) } }
+            Link(stringResource(R.string.set_check)) { scope.launch { checkResult = withContext(Dispatchers.Default) { Reconciler.mismatches(graph.db) } } }
             checkResult?.let {
                 Text(if (it == 0) stringResource(R.string.check_ok) else stringResource(R.string.check_bad, it))
             }

@@ -166,4 +166,43 @@ class StockTest {
         f.master.saveItem(ItemDraft("Rice", baseUnit = "kg"), item)
         assertTrue(f.db.master().audit(item).any { it.field == "name" })
     }
+
+    /** Scenario E: a packet scanned twice counts once; other labels ask for a quantity. */
+    @Test fun scanningDuringACountNeverCountsAPacketTwice() = kotlinx.coroutines.runBlocking {
+        val item = f.item("Rice", "kg", pack = "2.5")
+        val posted = f.stock.receive(f.id(), com.stockregister.app.stock.ReceiveRequest(
+            item, f.q("2"), "Packet", com.stockregister.app.data.UNASSIGNED_LOCATION_ID, "2026-12-22", batch = "B", packetSerials = listOf("P1", "P2")))
+        assertTrue(posted.toString(), posted is com.stockregister.app.stock.PostResult.Posted)
+        val labels = com.stockregister.app.qr.Labels(f.db, f.clock)
+        val row = f.db.stock().stock(item).first()
+        val packet = labels.forTarget(com.stockregister.app.qr.LabelTarget.Packet(item, row.balance.receiptId, row.balance.packetKey)).label
+        val batch = labels.forTarget(com.stockregister.app.qr.LabelTarget.Batch(item, "B")).label
+        val count = f.counts.start(com.stockregister.app.data.UNASSIGNED_LOCATION_ID)
+        assertTrue(f.counts.scan(count, packet) is com.stockregister.app.stock.CountService.Scan.Counted)
+        assertEquals(com.stockregister.app.stock.CountService.Scan.AlreadyCounted, f.counts.scan(count, packet))
+        assertTrue(f.counts.scan(count, batch) is com.stockregister.app.stock.CountService.Scan.EnterQuantity)
+        assertEquals(1, f.db.counts().lines(count).count { it.countedMicro != null })
+    }
+
+    @Test fun itemWithStockCannotBeArchived() = kotlinx.coroutines.runBlocking {
+        val item = f.item("Rice"); f.receive(item, "5", "kg")
+        assertFalse(f.master.setArchived(item, true))
+        f.issue(item, "5", "kg")
+        assertTrue(f.master.setArchived(item, true))
+        assertEquals(1, f.db.items().list("2026-12-22", "2027-01-21", "", "", "ARCHIVED", "NAME").size)
+        assertEquals(0, f.db.items().list("2026-12-22", "2027-01-21", "", "", "ALL", "NAME").size)
+    }
+
+    /** The dialog itself is checked on an emulator: a text field in a dialog never goes idle under Robolectric. */
+    @Test fun batchDetailsCanBeCorrectedWithoutTouchingStock() = kotlinx.coroutines.runBlocking {
+        val item = f.item("Rice"); f.receive(item, "25", "kg", batch = "OLD")
+        val r = f.db.stock().receipts(item).single()
+        val bad = f.master.editReceipt(r.id, "", "", "NEW", "2026-12-01", "2026-11-01")
+        assertTrue(bad is com.stockregister.app.data.MasterResult.Failed)
+        assertEquals("OLD", f.db.stock().receipts(item).single().batch)
+        f.master.editReceipt(r.id, "", "", "NEW", null, null)
+        assertEquals("NEW", f.db.stock().receipts(item).single().batch)
+        assertEquals(f.q("25"), f.total(item))
+        assertTrue(f.db.master().audit(r.id).any { it.field == "batch" && it.oldValue == "OLD" })
+    }
 }

@@ -204,7 +204,7 @@ fun ImportScreen() {
     var version by remember { mutableStateOf(0) }
     val plan by produceState<ImportPlan?>(null, picked, mapping, version) {
         value = null
-        picked?.let { value = importer.plan(it.sheets, mapping, it.hash) }
+        picked?.let { value = withContext(Dispatchers.Default) { importer.plan(it.sheets, mapping, it.hash) } }
     }
     val done = stringResource(R.string.imp_done)
     val failed = stringResource(R.string.imp_failed)

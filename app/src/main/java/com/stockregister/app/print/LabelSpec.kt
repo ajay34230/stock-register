@@ -22,6 +22,18 @@ data class SheetSpec(
     val startPosition: Int = 0,
 )
 
+/** Paper choices in millimetres, portrait. ROLL is one label per page; CUSTOM takes the user's own size. */
+enum class Paper(val label: String, val widthMm: Float, val heightMm: Float) {
+    A4("A4", 210f, 297f), A3("A3", 297f, 420f), A5("A5", 148f, 210f), A6("A6", 105f, 148f),
+    LETTER("Letter", 215.9f, 279.4f), LEGAL("Legal", 215.9f, 355.6f), PHOTO_4X6("4 × 6 in", 101.6f, 152.4f),
+    CUSTOM("", 0f, 0f), ROLL("", 0f, 0f);
+
+    companion object {
+        const val MIN_MM = 20f
+        const val MAX_MM = 420f
+    }
+}
+
 data class Placement(val page: Int, val xMm: Float, val yMm: Float)
 
 object SheetLayout {
