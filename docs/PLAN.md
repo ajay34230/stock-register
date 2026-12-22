@@ -49,7 +49,7 @@ Then STOP and display: "SONNET DEVELOPMENT COMPLETE. Please switch to Claude Opu
 
 | Risk | Handling |
 |---|---|
-| No KVM, so an emulator is very slow and may not boot | Robolectric first; try one light AOSP ATD image in O2; otherwise mark device checks pending |
+| No KVM, so an emulator is very slow and may not boot | Robolectric first; try `system-images;android-30;default;x86_64` with `-accel off` in O2; otherwise mark device checks pending |
 | `PdfDocument` may not work under Robolectric | Probe early in S8. If unsupported, keep the renderer shared with PNG and verify PDFs on an emulator |
 | No release key | Deliver a marked debug APK; explain the signing step |
 | Debug key differs per container, so a new debug APK may not update an installed one | Warn the user to back up first; ask for a stable key before real use |
