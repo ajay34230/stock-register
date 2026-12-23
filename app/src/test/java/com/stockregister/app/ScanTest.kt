@@ -247,9 +247,9 @@ class ScanUiTest {
         scan(text)
         rule.waitUntilAtLeastOneExists(hasText("Last stock entry"), 10_000)
         rule.onNodeWithText("Label made").assertExists()
-        rule.onNodeWithText("Generated").assertDoesNotExist()
+        rule.onNodeWithText("Made on").assertDoesNotExist()
         rule.onNodeWithTag("show_printed").performScrollTo().assertIsOff().performClick().assertIsOn()
-        rule.onNodeWithText("Generated").assertExists()
+        rule.onNodeWithText("Made on").assertExists()
         assertEquals("soon", printedTime("soon"))
         val here = java.time.LocalDateTime.of(2026, 12, 22, 10, 5).atZone(java.time.ZoneId.systemDefault()).toOffsetDateTime()
         assertEquals("2026-12-22 10:05", printedTime(here.toString()))
@@ -269,7 +269,7 @@ class ScanUiTest {
         rule.waitUntilAtLeastOneExists(hasTestTag("quantity"), 10_000)
         rule.onNodeWithTag("quantity").assert(SemanticsMatcher("empty") { it.config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text.isEmpty() })
         rule.onNodeWithText("BR:7").assertExists()
-        rule.onNodeWithText("2027-05-01").assertExists()
+        rule.onNodeWithText("1 May 2027").assertExists()
         assertEquals(0L, f.total(mine))
     }
 

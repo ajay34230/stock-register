@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -74,6 +75,9 @@ internal fun inScope(row: StockRow, scope: String): Boolean {
     }
 }
 
+/** The only place stock at [from] can move to, or Unassigned when there is a choice to make. */
+fun defaultDestination(all: List<String>, from: Set<String>): String = (all - from).singleOrNull() ?: UNASSIGNED_LOCATION_ID
+
 /** The split shown to the user before confirming, or null when the source cannot supply it. */
 fun planFor(rows: List<StockRow>, item: Item, unit: String, entered: Long): List<Portion>? {
     if (entered <= 0) return null
@@ -88,7 +92,7 @@ private fun rowText(row: StockRow, unit: String): String = listOfNotNull(
     row.locationName,
     row.batch.ifEmpty { null },
     row.packetSerial,
-    row.expiryDate?.let { stringResource(R.string.exp_on, it) },
+    row.expiryDate?.let { stringResource(R.string.exp_on, showDate(it)) },
     when (row.balance.status) {
         StockStatus.QUARANTINE -> stringResource(R.string.status_quarantine)
         StockStatus.DAMAGED -> stringResource(R.string.status_damaged)
@@ -115,6 +119,8 @@ fun MoveScreen(type: OpType, itemId: String, scope: String = "") {
     var quantity by rememberSaveable { mutableStateOf("") }
     var unit by rememberSaveable { mutableStateOf("") }
     var destination by rememberSaveable { mutableStateOf(UNASSIGNED_LOCATION_ID) }
+    var destinationChosen by rememberSaveable { mutableStateOf(false) }
+    var more by rememberSaveable { mutableStateOf(false) }
     var party by rememberSaveable { mutableStateOf("") }
     var reference by rememberSaveable { mutableStateOf("") }
     var reason by rememberSaveable { mutableStateOf("") }
@@ -127,6 +133,10 @@ fun MoveScreen(type: OpType, itemId: String, scope: String = "") {
     if (current != null && unit.isEmpty()) unit = current.baseUnit
     val title = stringResource(opLabel(type))
     val sources = sourcesFor(type, rows, graph.clock.today())
+    val standsAt = rowsFor(source, sources).map { it.balance.locationId }.toSet()
+    LaunchedEffect(locations, standsAt) {
+        if (type == OpType.TRANSFER && !destinationChosen && standsAt.isNotEmpty()) destination = defaultDestination(locations.map { it.id }, standsAt)
+    }
     val chosen = usable(type, source, sources, destination, graph.clock.today())
     val entered = Qty.parse(quantity)
     val plan = if (current != null && entered != null) planFor(chosen, current, unit, entered) else null
@@ -179,7 +189,10 @@ fun MoveScreen(type: OpType, itemId: String, scope: String = "") {
         }
         // A chosen source can run out while the form is open; fall back only visibly.
         LaunchedEffect(options.map { it.first }) { if (options.none { it.first == source }) source = "auto" }
-        Picker(stringResource(R.string.field_from), options, source, { source = it; stale = null })
+        val from = @Composable { Picker(stringResource(R.string.field_from), options, source, { source = it; stale = null }, tag = "source") }
+        // An issue takes the earliest expiry first and shows below what that is; choosing by hand is the exception.
+        val fromInSight = type != OpType.ISSUE || scope.isNotEmpty()
+        if (fromInSight) from()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Field(quantity, { quantity = it; error = null; stale = null }, stringResource(R.string.field_quantity),
                 Modifier.weight(1.4f), number = true, tag = "quantity")
@@ -188,13 +201,10 @@ fun MoveScreen(type: OpType, itemId: String, scope: String = "") {
         Text("${stringResource(R.string.status_available)}: ${amount(chosen.sumOf { it.balance.qtyMicro }, current.baseUnit)}")
         if (chosen.isEmpty()) Text(stringResource(R.string.no_source), color = MaterialTheme.colorScheme.error)
         if (type == OpType.TRANSFER) {
-            Picker(stringResource(R.string.field_to), locations.map { it.id to it.name }, destination, { destination = it }, tag = "destination")
-            NewLocationButton { destination = it }
+            Picker(stringResource(R.string.field_to), locations.map { it.id to it.name }, destination, { destination = it; destinationChosen = true }, tag = "destination")
+            NewLocationButton { destination = it; destinationChosen = true }
         }
         if (type == OpType.ISSUE) Field(party, { party = it }, stringResource(R.string.field_recipient))
-        Field(reference, { reference = it }, stringResource(R.string.field_reference))
-        Field(reason, { reason = it }, stringResource(R.string.field_reason), tag = "reason")
-
         if (plan != null) {
             SectionCard(stringResource(R.string.plan_title)) {
                 plan.forEach { p ->
@@ -204,6 +214,14 @@ fun MoveScreen(type: OpType, itemId: String, scope: String = "") {
                 }
                 if (opensPacket) Text(stringResource(R.string.warn_open_packet), color = MaterialTheme.colorScheme.error)
             }
+        }
+        if (needsReason) Field(reason, { reason = it }, stringResource(R.string.field_reason), tag = "reason")
+        MoreDetails(more) { more = !more }
+        // A source chosen by hand stays in sight, because it limits the quantity.
+        if (!fromInSight && (more || source != "auto")) from()
+        if (more) {
+            Field(reference, { reference = it }, stringResource(R.string.field_reference), tag = "reference")
+            if (!needsReason) Field(reason, { reason = it }, stringResource(R.string.field_reason), tag = "reason")
         }
         ErrorText(
             error?.let { stockErrorText(it, current.baseUnit) }
@@ -229,7 +247,11 @@ fun MoveScreen(type: OpType, itemId: String, scope: String = "") {
         ConfirmDialog(stringResource(R.string.confirm_title), submit.busy, ::post, { confirming = false }) {
             KeyValue(stringResource(R.string.field_item), current.name)
             KeyValue(stringResource(R.string.field_quantity), amount(total, current.baseUnit), highlight = true)
-            KeyValue(stringResource(R.string.field_from), plan.mapNotNull { byBucket[it.bucket]?.locationName }.distinct().joinToString())
+            // Every place, batch and expiry that will be taken from, with its share.
+            Text(stringResource(R.string.plan_title), style = MaterialTheme.typography.titleSmall)
+            plan.forEach { p ->
+                byBucket[p.bucket]?.let { Text(rowText(it.copy(balance = it.balance.copy(qtyMicro = p.qtyMicro)), current.baseUnit), Modifier.testTag("confirm_source")) }
+            }
             if (type == OpType.TRANSFER) KeyValue(stringResource(R.string.field_to), destinationName)
             fun at(location: String) = rows.filter { it.balance.locationId == location }.sumOf { it.balance.qtyMicro }
             if (type == OpType.TRANSFER) {

@@ -13,32 +13,32 @@ To change the language, open **Settings** and use **Language**.
 
 1. In **Inventory**, tap the + sign at the top. On first use, tap **Add item** on the **Home** page.
 2. Type the **Item name** and choose the **Unit**. The unit cannot be changed after the first stock entry.
-3. If you want a warning, fill in **Low stock level**.
-4. If the item comes in packets, tap **More details**. Fill in **Contents of one packet (in base unit)** and tick **I have checked this pack size**.
-5. Tap **Save**. To add stock at once, tap **Save and receive**.
+3. For a low stock warning, tap **More details** and fill in **Warn me when stock falls to**.
+4. If the item comes in packets, tap **More details**. Fill in **In one packet** and tick **I have checked this pack size**.
+5. Tap **Save and add stock** to enter the first quantity now, or **Save only**.
 
 ### Receive stock
 
-1. Open the item and tap **Receive**.
+1. Tap **Receive** on the **Home** page and choose the item. You can also open the item and tap **Receive**.
 2. Type the **Quantity** and choose the **Unit**, **Location** and **Expiry date**. If you do not know the expiry date, leave it as **Unknown**.
 3. For the batch, supplier or packet IDs, tap **More details**. Packet IDs appear only when the unit is Packet.
 4. Tap **Save**. Read **Check before saving**, then tap **Confirm**.
 
 ### Issue stock
 
-1. Open the item and tap **Issue**.
-2. **From** is set to **Automatic (earliest expiry first)**. You can choose another batch or place.
-3. Type the **Quantity**. **Taken from** shows which stock will be used.
+1. Tap **Issue** on the **Home** page and choose the item. You can also open the item and tap **Issue**.
+2. Type the **Quantity**. The stock that expires first is used first. **Taken from** shows the batch and location.
+3. To take another batch or location, tap **More details** and choose it under **From**. The bill or slip number and the reason are there too.
 4. Tap **Issue**, check, then tap **Confirm**.
 
 Expired, damaged and quarantined stock cannot be issued.
 
 ### Move, return and correct
 
-- Move: open the item, tap **Transfer**, choose **To**, type the quantity and confirm.
+- Move: open the item, tap **Transfer**, type the quantity, choose **To** and confirm.
 - Return: open the item, tap **More**, then **History**. Open the issue entry and tap **Return**. Returned stock is kept aside. To use it again, tap **More**, then **Release**.
-- Damaged or bad stock: open the item, tap **More**, then **Quarantine**, **Mark damaged** or **Dispose**.
-- Wrong entry: open it in **History**, tap **Reverse** and write a reason. The old entry stays in the history.
+- Damaged or bad stock: open the item, tap **More**, then **Quarantine**, **Mark damaged** or **Remove from stock**.
+- Wrong entry: open it in **History**, tap **Undo entry** and write a reason. Both entries stay in the history.
 - Wrong batch or date: open the item and tap **Edit batch details**.
 
 ### Count stock
@@ -46,14 +46,14 @@ Expired, damaged and quarantined stock cannot be issued.
 1. Open **Settings**, then **Stock count**. Choose the **Location** and tap **Start count**.
 2. Type what you counted for each line, or tap **Scan to count**. A packet label is counted by itself. For other labels, type the quantity.
 3. Type 0 if there is none. A line that you leave empty is **Not counted** and will not change.
-4. Tap **Approve adjustments**, then **Confirm**.
+4. Tap **Finish count**, then **Confirm**. The app corrects the stock to your count.
 
-If stock moved during the count, the app shows new values. Check them and approve again.
+If stock moved during the count, the app shows new numbers. Check them and tap **Finish count** again.
 
 ### Scan a label
 
-1. Open **Scan**, allow the camera and point it at the code. You can also use **Torch on**, **From gallery** or **Search by ID**.
-2. For a label from this phone, you see the stock now. To see what was printed, turn on **Show printed values**.
+1. Open **Scan**, allow the camera and point it at the code. You can also use **Torch on**, **From gallery** or **Find by name**.
+2. For a label from this phone, you see the stock now. To see what was printed, turn on **Show what the label says**.
 3. For a label from another phone, you see only the printed values. That phone's stock now is not known.
 
 Scanning never changes stock.
@@ -62,22 +62,22 @@ Scanning never changes stock.
 
 1. Open **QR Maker** and choose one:
    - **Enter manually**: a label only. Nothing is added to stock.
-   - **Choose from inventory**: a label for an item, batch, receipt, place or packet.
+   - **Choose from inventory**: a label for an item, batch, delivery, location or packet.
    - **Labels for many items**: tick the items, then tap the button at the bottom.
 2. For each field, tick **Print** to show it on the label and **In QR** to put it in the code. Anyone who scans the code can read that text.
 3. Choose the **Label size** and the **Paper**: A4, A3, A5, A6, Letter, Legal, 4 × 6 in, **Custom size** or **Thermal roll (one per page)**. For a sideways page, turn on **Landscape page**.
 4. Type the **Copies**. For many equal labels on one page, tap **Fill the page**. If some labels on a sheet are already used, set **Start at position**.
-5. Look at **Preview**. If the app says the code is too dense, use a bigger label or fewer fields.
+5. Look at **Preview**. If the app says the code is too small, use a bigger label or fewer fields.
 6. Tap **Print**, **Save PDF**, **Save PNG**, **Share** or **Bluetooth printer**. A PNG holds one label. A PDF holds all pages.
 
 Print one page first and scan it. In the print window, choose the same paper size and 100% scale. Bluetooth printers have not been tested with real printers.
-To use the same layout again, tap **Save as template**.
+To use the same layout again, tap **Save this label for later**.
 
 ### Reports
 
-1. Open **Reports** and choose a report, for example **Current stock** or **Issues**.
+1. Open **Reports** and choose a report, for example **Current stock** or **Stock issued**.
 2. Tap **Filters** to choose dates, item, category, batch or location. Date filters are only in reports of entries.
-3. Tap **Save PDF**, **Save Excel**, **Share PDF** or **Share Excel**.
+3. Tap **PDF** or **Excel**, then choose to save or to share the file.
 
 ### Import from Excel
 
@@ -94,7 +94,7 @@ In **Settings**, turn on **Daily reminders** and allow notifications. Choose the
 
 ### Backup and restore
 
-**The backup file is not encrypted. Anyone who has it can read your stock.** Keep it in a safe place.
+**The backup file is not locked (not encrypted). Anyone who has it can read your stock.** Keep it in a safe place.
 
 1. In **Settings**, tap **Back up everything** and choose where to save the file. Do this often. Keep a copy outside the phone, because a lost phone means lost data.
 2. To bring it back, tap **Restore a backup** and choose the file. Check the numbers and tap **Replace**. This replaces everything now in the app. The app then starts again.
@@ -113,32 +113,32 @@ Uninstalling the app deletes all its data. Make a backup first.
 
 1. **स्टॉक** में ऊपर + चिह्न दबाएँ। पहली बार **होम** पर **वस्तु जोड़ें** दबाएँ।
 2. **वस्तु का नाम** लिखें और **इकाई** चुनें। पहली स्टॉक प्रविष्टि के बाद इकाई नहीं बदल सकती।
-3. कम माल की चेतावनी चाहिए तो **कम स्टॉक सीमा** लिखें।
-4. वस्तु पैकेट में आती है तो **और विवरण** दबाएँ। **एक पैकेट में मात्रा (मूल इकाई में)** लिखें और **मैंने यह पैकेट मात्रा जाँच ली है** पर निशान लगाएँ।
-5. **सहेजें** दबाएँ। तुरंत माल जोड़ना हो तो **सहेजें और प्राप्त करें** दबाएँ।
+3. कम माल की चेतावनी चाहिए तो **और विवरण** दबाएँ और **इतना बचे तो बताएँ** में मात्रा लिखें।
+4. वस्तु पैकेट में आती है तो **और विवरण** दबाएँ। **एक पैकेट में** की मात्रा लिखें और **मैंने यह पैकेट मात्रा जाँच ली है** पर निशान लगाएँ।
+5. तुरंत माल जोड़ना हो तो **सहेजें और माल जोड़ें** दबाएँ, नहीं तो **केवल सहेजें**।
 
 ### माल प्राप्त करें
 
-1. वस्तु खोलें और **प्राप्त करें** दबाएँ।
+1. **होम** पर **प्राप्त करें** दबाएँ और वस्तु चुनें। वस्तु खोलकर भी **प्राप्त करें** दबा सकते हैं।
 2. **मात्रा** लिखें। **इकाई**, **स्थान** और **समाप्ति तिथि** चुनें। समाप्ति तिथि पता न हो तो **अज्ञात** रहने दें।
-3. बैच, आपूर्तिकर्ता या पैकेट ID लिखने के लिए **और विवरण** दबाएँ। पैकेट ID तभी दिखती है जब इकाई Packet हो।
+3. बैच, सप्लायर या पैकेट ID लिखने के लिए **और विवरण** दबाएँ। पैकेट ID तभी दिखती है जब इकाई Packet हो।
 4. **सहेजें** दबाएँ। **सहेजने से पहले जाँचें** पढ़ें, फिर **पुष्टि करें** दबाएँ।
 
 ### माल जारी करें
 
-1. वस्तु खोलें और **जारी करें** दबाएँ।
-2. **कहाँ से** में **स्वतः (पहले समाप्त होने वाला पहले)** चुना रहता है। आप दूसरा बैच या स्थान चुन सकते हैं।
-3. **मात्रा** लिखें। **यहाँ से लिया जाएगा** में दिखता है कि कौन सा माल जाएगा।
+1. **होम** पर **जारी करें** दबाएँ और वस्तु चुनें। वस्तु खोलकर भी **जारी करें** दबा सकते हैं।
+2. **मात्रा** लिखें। जिस माल की अवधि पहले समाप्त होती है, वह पहले जाता है। **यहाँ से लिया जाएगा** में बैच और स्थान दिखता है।
+3. दूसरा बैच या स्थान चुनने के लिए **और विवरण** दबाएँ और **कहाँ से** में चुनें। बिल या पर्ची नंबर और कारण भी वहीं हैं।
 4. **जारी करें** दबाएँ, जाँचें, फिर **पुष्टि करें** दबाएँ।
 
-अवधि समाप्त, क्षतिग्रस्त और अलग रखा माल जारी नहीं होता।
+अवधि समाप्त, खराब और अलग रखा माल जारी नहीं होता।
 
 ### स्थान बदलें, वापस लें और सुधारें
 
-- दूसरे स्थान पर भेजें: वस्तु खोलें, **स्थानांतरण** दबाएँ, **कहाँ** चुनें, मात्रा लिखें और पुष्टि करें।
+- दूसरे स्थान पर भेजें: वस्तु खोलें, **स्थानांतरण** दबाएँ, मात्रा लिखें, **कहाँ** चुनें और पुष्टि करें।
 - वापसी: वस्तु खोलें, **और** दबाएँ, फिर **इतिहास**। जारी की प्रविष्टि खोलें और **वापसी** दबाएँ। वापस आया माल अलग रखा जाता है। फिर उपयोग के लिए **और** दबाएँ, फिर **मुक्त करें**।
-- खराब माल: वस्तु खोलें, **और** दबाएँ, फिर **अलग रखें**, **क्षतिग्रस्त करें** या **निपटान**।
-- गलत प्रविष्टि: उसे **इतिहास** में खोलें, **उलटें** दबाएँ और कारण लिखें। पुरानी प्रविष्टि इतिहास में रहती है।
+- खराब माल: वस्तु खोलें, **और** दबाएँ, फिर **अलग रखें**, **खराब दर्ज करें** या **स्टॉक से हटाएँ**।
+- गलत प्रविष्टि: उसे **इतिहास** में खोलें, **प्रविष्टि पलटें** दबाएँ और कारण लिखें। दोनों प्रविष्टियाँ इतिहास में रहती हैं।
 - गलत बैच या तिथि: वस्तु खोलें और **बैच विवरण बदलें** दबाएँ।
 
 ### स्टॉक गिनें
@@ -146,14 +146,14 @@ Uninstalling the app deletes all its data. Make a backup first.
 1. **सेटिंग** खोलें, फिर **स्टॉक गिनती**। **स्थान** चुनें और **गिनती शुरू करें** दबाएँ।
 2. हर पंक्ति में गिनी हुई मात्रा लिखें, या **स्कैन करके गिनें** दबाएँ। पैकेट का लेबल अपने आप गिना जाता है। दूसरे लेबल में मात्रा लिखें।
 3. माल न हो तो 0 लिखें। खाली पंक्ति **नहीं गिना** मानी जाती है और नहीं बदलती।
-4. **सुधार स्वीकृत करें** दबाएँ, फिर **पुष्टि करें**।
+4. **गिनती पूरी करें** दबाएँ, फिर **पुष्टि करें**। ऐप स्टॉक को आपकी गिनती के बराबर कर देता है।
 
-गिनती के बीच माल बदला हो तो ऐप नए मान दिखाता है। उन्हें जाँचें और फिर स्वीकृत करें।
+गिनती के बीच माल बदला हो तो ऐप नई संख्याएँ दिखाता है। उन्हें जाँचें और फिर **गिनती पूरी करें** दबाएँ।
 
 ### लेबल स्कैन करें
 
-1. **स्कैन** खोलें, कैमरा अनुमति दें और कैमरा कोड पर रखें। **टॉर्च जलाएँ**, **गैलरी से** और **ID से खोजें** भी हैं।
-2. इसी फ़ोन का लेबल हो तो अभी का स्टॉक दिखता है। छपी जानकारी देखने के लिए **मुद्रित मान दिखाएँ** चालू करें।
+1. **स्कैन** खोलें, कैमरा अनुमति दें और कैमरा कोड पर रखें। **टॉर्च जलाएँ**, **गैलरी से** और **नाम से खोजें** भी हैं।
+2. इसी फ़ोन का लेबल हो तो अभी का स्टॉक दिखता है। छपी जानकारी देखने के लिए **लेबल पर छपी जानकारी दिखाएँ** चालू करें।
 3. दूसरे फ़ोन का लेबल हो तो केवल छपी जानकारी दिखती है। उस फ़ोन का अभी का स्टॉक पता नहीं चलता।
 
 स्कैन करने से स्टॉक कभी नहीं बदलता।
@@ -162,22 +162,22 @@ Uninstalling the app deletes all its data. Make a backup first.
 
 1. **QR बनाएँ** खोलें और एक चुनें:
    - **खुद भरें**: केवल लेबल। स्टॉक में कुछ नहीं जुड़ता।
-   - **स्टॉक से चुनें**: वस्तु, बैच, प्राप्ति, स्थान या पैकेट का लेबल।
+   - **स्टॉक से चुनें**: वस्तु, बैच, एक बार आए माल, स्थान या पैकेट का लेबल।
    - **कई वस्तुओं के लेबल**: वस्तुओं पर निशान लगाएँ, फिर नीचे का बटन दबाएँ।
 2. हर फ़ील्ड में **छापें** पर निशान हो तो वह लेबल पर छपता है, और **QR में** पर निशान हो तो कोड में जाता है। कोड का पाठ कोई भी पढ़ सकता है।
 3. **लेबल आकार** और **कागज़** चुनें: A4, A3, A5, A6, Letter, Legal, 4 × 6 in, **अपना आकार** या **थर्मल रोल (हर पेज पर एक)**। आड़े पेज के लिए **आड़ा पेज** चालू करें।
 4. **प्रतियाँ** लिखें। एक पेज पर एक जैसे कई लेबल के लिए **पूरा पेज भरें** दबाएँ। शीट के कुछ लेबल पहले उपयोग हो चुके हों तो **इस स्थान से शुरू** भरें।
-5. **पूर्वावलोकन** देखें। ऐप कहे कि कोड बहुत घना है, तो बड़ा लेबल लें या फ़ील्ड कम करें।
+5. **पूर्वावलोकन** देखें। ऐप कहे कि कोड बहुत छोटा है, तो बड़ा लेबल लें या फ़ील्ड कम करें।
 6. **प्रिंट**, **PDF सहेजें**, **PNG सहेजें**, **साझा करें** या **ब्लूटूथ प्रिंटर** दबाएँ। PNG में एक लेबल होता है। PDF में सभी पेज होते हैं।
 
 पहले एक पेज छापें और स्कैन करके देखें। प्रिंट विंडो में वही कागज़ और 100% आकार चुनें। ब्लूटूथ प्रिंटर की असली प्रिंटर पर जाँच नहीं हुई है।
-यही लेबल फिर बनाने के लिए **टेम्पलेट सहेजें** दबाएँ।
+यही लेबल फिर बनाने के लिए **यह लेबल बाद के लिए सहेजें** दबाएँ।
 
 ### रिपोर्ट
 
 1. **रिपोर्ट** खोलें और एक रिपोर्ट चुनें, जैसे **वर्तमान स्टॉक** या **जारी माल**।
 2. तारीख, वस्तु, श्रेणी, बैच या स्थान चुनने के लिए **फ़िल्टर** दबाएँ। तारीख केवल प्रविष्टियों वाली रिपोर्ट में होती है।
-3. **PDF सहेजें**, **Excel सहेजें**, **PDF साझा करें** या **Excel साझा करें** दबाएँ।
+3. **PDF** या **Excel** दबाएँ, फिर फ़ाइल सहेजना या साझा करना चुनें।
 
 ### Excel से आयात
 
@@ -194,7 +194,7 @@ Uninstalling the app deletes all its data. Make a backup first.
 
 ### बैकअप और वापस लाना
 
-**बैकअप फ़ाइल एन्क्रिप्टेड नहीं है। जिसके पास होगी, वह आपका स्टॉक पढ़ सकता है।** इसे सुरक्षित जगह रखें।
+**बैकअप फ़ाइल पर ताला नहीं है (एन्क्रिप्टेड नहीं)। जिसके पास होगी, वह आपका स्टॉक पढ़ सकता है।** इसे सुरक्षित जगह रखें।
 
 1. **सेटिंग** में **सब कुछ बैकअप करें** दबाएँ और फ़ाइल की जगह चुनें। यह अक्सर करें। एक प्रति फ़ोन के बाहर रखें, क्योंकि फ़ोन खोने पर डेटा भी खो जाता है।
 2. वापस लाने के लिए **बैकअप से वापस लाएँ** दबाएँ और फ़ाइल चुनें। संख्याएँ जाँचें और **बदलें** दबाएँ। इससे ऐप का सारा मौजूदा डेटा बदल जाता है। फिर ऐप दोबारा शुरू होता है।

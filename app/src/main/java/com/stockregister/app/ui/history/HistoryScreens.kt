@@ -25,6 +25,7 @@ import com.stockregister.app.stock.ReturnRequest
 import com.stockregister.app.stock.StockError
 import com.stockregister.app.ui.*
 import com.stockregister.app.ui.components.*
+import com.stockregister.app.ui.theme.cardBorder
 import java.util.UUID
 
 /** "Store A → Store B", with the status wherever stock is not simply available. */
@@ -74,14 +75,14 @@ fun HistoryScreen(itemId: String, type: String = "") {
             items(rows.itemCount) { index ->
                 val row = rows[index] ?: return@items
                 Card({ nav.navigate("op/${row.movement.opId}") }, Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), border = cardBorder()) {
                     Column(Modifier.padding(16.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(stringResource(opLabel(row.type)), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             Text(signed(row), fontWeight = FontWeight.Bold)
                         }
                         Text(row.itemName)
-                        Text(listOf(row.localDate, route(row), row.batch, row.packetSerial.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "),
+                        Text(listOf(showDate(row.localDate), route(row), row.batch, row.packetSerial.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (row.reversed) Text(stringResource(R.string.reversed_tag), color = MaterialTheme.colorScheme.error)
                     }
@@ -130,7 +131,7 @@ fun OpScreen(opId: String) {
         if (first == null) return@Page
         SectionCard(stringResource(opLabel(first.type))) {
             KeyValue(stringResource(R.string.field_item), first.itemName)
-            KeyValue(stringResource(R.string.field_received).takeIf { first.type == OpType.RECEIVE } ?: stringResource(R.string.entry), first.localDate)
+            KeyValue(stringResource(R.string.field_received).takeIf { first.type == OpType.RECEIVE } ?: stringResource(R.string.col_date), showDate(first.localDate))
             if (first.opReference.isNotEmpty()) KeyValue(stringResource(R.string.field_reference), first.opReference)
             if (first.party.isNotEmpty()) {
                 KeyValue(stringResource(if (first.type == OpType.RECEIVE) R.string.field_supplier else R.string.field_recipient), first.party)

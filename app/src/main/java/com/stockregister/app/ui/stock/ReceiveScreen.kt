@@ -111,6 +111,9 @@ fun LocationDialog(start: Location, onDismiss: () -> Unit, onSaved: (String) -> 
     )
 }
 
+/** Problems whose field sits under More details, which then opens. */
+private val hiddenFieldErrors = setOf(StockError.PacketMismatch, StockError.DuplicatePacket, StockError.ExpiryBeforeMfg, StockError.InvalidDate)
+
 /** The seeds come from another phone's label; the user still enters the quantity and confirms. */
 @Composable
 fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String = "", seedExpiry: String = "") {
@@ -122,7 +125,7 @@ fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String 
     val opId = rememberSaveable { UUID.randomUUID().toString() }
     var itemId by rememberSaveable { mutableStateOf(startItemId) }
     var item by remember { mutableStateOf<Item?>(null) }
-    var choosing by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(startItemId == null) }
     var quantity by rememberSaveable { mutableStateOf("") }
     var unit by rememberSaveable { mutableStateOf("") }
     var received by rememberSaveable { mutableStateOf(graph.today()) }
@@ -173,7 +176,10 @@ fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String 
         submit.submit({ graph.stock.receive(opId, request) }, { saveFailed = true; confirming = false }) { result ->
             confirming = false
             when (result) {
-                is PostResult.Rejected -> error = result.error
+                is PostResult.Rejected -> {
+                    error = result.error
+                    if (result.error in hiddenFieldErrors) more = true
+                }
                 is PostResult.Stale -> Unit
                 is PostResult.Posted, is PostResult.AlreadyPosted -> {
                     graph.message.value = doneText
@@ -207,7 +213,7 @@ fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String 
             if (expired) Text(stringResource(R.string.warn_expired), color = MaterialTheme.colorScheme.error)
             if (conflict) Text(stringResource(R.string.warn_batch), color = MaterialTheme.colorScheme.error)
 
-            TextButton({ more = !more }) { Text(stringResource(if (more) R.string.less_details else R.string.more_details)) }
+            MoreDetails(more) { more = !more }
             if (more) {
                 Field(supplier, { supplier = it }, stringResource(R.string.field_supplier))
                 Field(reference, { reference = it }, stringResource(R.string.field_reference))

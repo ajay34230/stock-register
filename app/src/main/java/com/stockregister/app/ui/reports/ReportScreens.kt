@@ -34,16 +34,34 @@ fun writeXlsx(out: OutputStream, table: Table) = XlsxWriter.write(
     ),
 )
 
+/** Every report, in the groups and order of the Reports page. */
+val reportGroups = listOf(
+    R.string.rep_group_now to listOf(ReportType.STOCK, ReportType.BALANCES, ReportType.LOW, ReportType.EXPIRY),
+    R.string.rep_group_moves to listOf(ReportType.RECEIPTS, ReportType.ISSUES, ReportType.TRANSFERS, ReportType.RETURNS, ReportType.DAMAGES),
+    R.string.rep_group_checks to listOf(ReportType.COUNTS, ReportType.LEDGER),
+)
+
 @Composable
 fun ReportsHome() {
     val nav = LocalNav.current
     Page(stringResource(R.string.tab_reports)) {
-        ReportType.entries.forEach { type ->
-            Card({ nav.navigate("report/${type.name}") }, Modifier.fillMaxWidth().testTag("report_${type.name}"),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
-                Text(stringResource(type.title), Modifier.padding(18.dp), style = MaterialTheme.typography.titleMedium)
+        reportGroups.forEach { (title, types) ->
+            SectionCard(stringResource(title)) {
+                types.forEach { type -> LinkRow(stringResource(type.title), Modifier.testTag("report_${type.name}")) { nav.navigate("report/${type.name}") } }
             }
+        }
+    }
+}
+
+/** One file type; its menu offers to save or to share the file. */
+@Composable
+private fun ExportButton(label: Int, save: Int, share: Int, tag: String, modifier: Modifier, enabled: Boolean, onSave: () -> Unit, onShare: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        FilledTonalButton({ open = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(tag), enabled = enabled) { Text(stringResource(label)) }
+        DropdownMenu(open, { open = false }) {
+            DropdownMenuItem({ Text(stringResource(save)) }, { open = false; onSave() })
+            DropdownMenuItem({ Text(stringResource(share)) }, { open = false; onShare() })
         }
     }
 }
@@ -126,12 +144,10 @@ fun ReportScreen(type: ReportType) {
         }
         val current = table ?: return@Page Empty(stringResource(R.string.loading))
         ButtonRow(
-            { FilledTonalButton({ savePdf.launch("${type.name.lowercase()}.pdf") }, it, enabled = !working) { Text(stringResource(R.string.export_pdf)) } },
-            { FilledTonalButton({ saveXlsx.launch("${type.name.lowercase()}.xlsx") }, it, enabled = !working) { Text(stringResource(R.string.export_xlsx)) } },
-        )
-        ButtonRow(
-            { OutlinedButton({ share(true) }, it, enabled = !working) { Text(stringResource(R.string.share_pdf)) } },
-            { OutlinedButton({ share(false) }, it, enabled = !working) { Text(stringResource(R.string.share_xlsx)) } },
+            { ExportButton(R.string.export_as_pdf, R.string.export_pdf, R.string.share_pdf, "export_pdf", it, !working,
+                { savePdf.launch("${type.name.lowercase()}.pdf") }) { share(true) } },
+            { ExportButton(R.string.export_as_excel, R.string.export_xlsx, R.string.share_xlsx, "export_excel", it, !working,
+                { saveXlsx.launch("${type.name.lowercase()}.xlsx") }) { share(false) } },
         )
         if (working) LinearProgressIndicator(Modifier.fillMaxWidth())
         current.subtitle.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }

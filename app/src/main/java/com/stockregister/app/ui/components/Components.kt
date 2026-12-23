@@ -2,6 +2,7 @@ package com.stockregister.app.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +30,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stockregister.app.R
+import com.stockregister.app.ui.showDate
+import com.stockregister.app.ui.theme.ChevronIcon
 import com.stockregister.app.ui.theme.cardBorder
 import java.time.LocalDate
 
@@ -74,6 +77,26 @@ fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modif
         if (!switch) Checkbox(checked, null, enabled = enabled)
         Text(label, if (switch) Modifier.weight(1f) else Modifier)
         if (switch) Switch(checked, null, enabled = enabled)
+    }
+}
+
+/** Opens and closes the rarely used fields of a page; every page with such fields uses this one. */
+@Composable
+fun MoreDetails(open: Boolean, onToggle: () -> Unit) {
+    TextButton(onToggle, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("more_details")) {
+        Text(stringResource(if (open) R.string.less_details else R.string.more_details))
+    }
+}
+
+/** One row of a list that opens a page or starts something. */
+@Composable
+fun LinkRow(label: String, modifier: Modifier = Modifier, chevron: Boolean = true, onClick: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        if (chevron) Icon(ChevronIcon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -245,7 +268,7 @@ fun DateField(label: String, value: String, onChange: (String) -> Unit, optional
         OutlinedCard(onClick = { open = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(value.ifEmpty { stringResource(R.string.unknown) }, style = MaterialTheme.typography.bodyLarge)
+                Text(if (value.isEmpty()) stringResource(R.string.unknown) else showDate(value), style = MaterialTheme.typography.bodyLarge)
             }
         }
         if (optional && value.isNotEmpty()) TextButton(onClick = { onChange("") }) { Text(stringResource(R.string.clear)) }
