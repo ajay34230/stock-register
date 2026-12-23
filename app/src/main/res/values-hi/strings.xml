@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">स्टॉक रजिस्टर</string>
+    <string name="app_name">XV Inventory</string>
     <string name="tab_home">होम</string>
     <string name="tab_inventory">स्टॉक</string>
     <string name="tab_scan">स्कैन</string>
@@ -352,7 +352,7 @@
     <string name="restore_working">कृपया रुकें। ऐप बंद न करें।</string>
     <string name="restore_ok">बैकअप वापस आ गया।</string>
     <string name="restore_failed">बैकअप वापस नहीं लाया जा सका। आपका पहले का डेटा वैसा ही है।</string>
-    <string name="bad_backup">यह Stock Register का बैकअप नहीं है।</string>
+    <string name="bad_backup">यह XV Inventory का बैकअप नहीं है।</string>
     <string name="bad_damaged">यह बैकअप खराब है। कुछ नहीं बदला।</string>
     <string name="bad_newer">यह बैकअप नए ऐप संस्करण का है। पहले ऐप अपडेट करें।</string>
     <string name="bad_large">यह फ़ाइल बहुत बड़ी है।</string>
