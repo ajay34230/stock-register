@@ -2,10 +2,10 @@
 
 One role at a time. Each step ends with its checks passing, a commit, a push and a STATUS.md update. Do not start a dependent step on a failed check.
 
-## Phase 1 — planning (Opus)
+## Phase 1 — planning
 P1. Architecture, schema, stock and QR rules, UX, plan, handoff.
 
-## Phase 2 — development and initial testing (Sonnet)
+## Phase 2 — development and initial testing
 
 | Step | Role | Work | Done when |
 |---|---|---|---|
@@ -22,9 +22,8 @@ P1. Architecture, schema, stock and QR rules, UX, plan, handoff.
 | S11 | 10 Reliability | Reminders, permissions, storage errors | Dedup and denied-permission tests pass |
 | S12 | 11 QA (initial) | Full unit suite, lint, debug APK, defect list in STATUS.md | Results recorded honestly |
 
-Then STOP and display: "SONNET DEVELOPMENT COMPLETE. Please switch to Claude Opus and type CONTINUE."
 
-## Phase 3 — audit and release (Opus)
+## Phase 3 — audit and release
 
 | Step | Role | Work |
 |---|---|---|

@@ -91,3 +91,7 @@ Tests are in `app/src/test`, database schemas in `app/schemas`, and helper scrip
 
 The notices are in `app/src/main/assets/licences` and in the app under Settings, Open source licences.
 This repository does not contain a licence for the app's own source code. The owner has not chosen one yet.
+
+## Samples
+
+[docs/samples](docs/samples) holds a label picture, an A4 label sheet (PDF) and the Excel import template. They contain made-up data.
