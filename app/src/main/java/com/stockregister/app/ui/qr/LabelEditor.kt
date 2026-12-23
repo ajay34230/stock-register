@@ -172,7 +172,16 @@ fun LabelEditor(route: String) {
 
     LaunchedEffect(route) {
         val loaded = load(graph, parts, manualId)
-        if (draftState.value == null) draftState.value = (LabelDraft.lead(loaded) ?: LabelDraft()).also { kept = it.typed }
+        val restored = draftState.value
+        if (restored != null && !manual) {
+            // Stock can have changed while this page was away.
+            LabelDraft.lead(loaded.filter { it.reference !in leftOut })?.takeIf { it.reference == restored.reference }?.let { now ->
+                val change = restored.refreshed(now)
+                if (kept == restored.typed) kept = change.typed
+                draftState.value = change
+            }
+        }
+        if (restored == null) draftState.value = (LabelDraft.lead(loaded) ?: LabelDraft()).also { kept = it.typed }
         val lead = draftState.value!!.reference
         others = if (manual) emptyList() else loaded.filter { it.reference != lead && it.reference !in leftOut }
     }

@@ -172,4 +172,24 @@ Generated: 2026-12-22T10:30:00+05:30"""
         f.master.editReceipt(receipt, "", "", "B2", null, null)
         assertTrue(resolveWith(Key.BATCH, "B1") is Resolution.Match)
     }
+
+    @Test fun aCorrectedBatchIsFollowedByFormsAndCounts() = runBlocking {
+        val item = f.item()
+        val receipt = (f.receive(item, "5", "kg", batch = "A") as PostResult.Posted).receiptId!!
+        val printed = labels.forTarget(LabelTarget.Batch(item, "A")).fields
+        f.master.editReceipt(receipt, "", "", "B", null, null)
+        val match = labels.resolve(valid((QrPayload.encode(printed) as Encoded.Ok).text)) as Resolution.Match
+        assertEquals("B", match.label.batch)
+        val counts = com.stockregister.app.stock.CountService(f.db, f.stock, f.clock)
+        val session = counts.start(com.stockregister.app.data.UNASSIGNED_LOCATION_ID)
+        assertEquals(com.stockregister.app.stock.CountService.Scan.EnterQuantity(setOf(receipt)), counts.scan(session, match.label))
+    }
+
+    @Test fun anotherUnicodeSpellingIsNotAMismatch() = runBlocking {
+        val item = f.item("\u0958\u0932\u092E")
+        f.receive(item, "5", "kg", batch = "e\u0301")
+        val printed = labels.forTarget(LabelTarget.Batch(item, "e\u0301")).fields
+        val match = labels.resolve(valid((QrPayload.encode(printed) as Encoded.Ok).text)) as Resolution.Match
+        assertTrue(match.comparison.none { it.changed })
+    }
 }

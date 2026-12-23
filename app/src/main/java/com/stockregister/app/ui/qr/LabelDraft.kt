@@ -140,6 +140,10 @@ data class LabelDraft(
         return copy(title = other.title, fields = ordered(own + added))
     }
 
+    /** This restored label with the [now] current stock values; the choices and an own title stay. */
+    fun refreshed(now: LabelDraft): LabelDraft =
+        appliedTo(now).copy(title = if (title == get(Key.NAME)) now.title else title)
+
     /**
      * A label already in use under [printed] keeps its Reference only while its text stays the same. Otherwise two
      * different labels would claim to be one.

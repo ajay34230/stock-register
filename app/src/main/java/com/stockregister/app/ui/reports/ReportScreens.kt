@@ -97,14 +97,21 @@ fun ReportScreen(type: ReportType) {
     val failed = stringResource(R.string.err_save)
 
     fun write(out: OutputStream, pdf: Boolean) = if (pdf) PdfTable.write(out, table!!) else writeXlsx(out, table!!)
-    fun export(uri: android.net.Uri?, pdf: Boolean) {
-        if (uri == null || table == null) return
+    /** Where to save, as kind and address: the file picker can come back before the report is built again. */
+    var saving by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    fun export(uri: android.net.Uri?, pdf: Boolean) { if (uri != null) saving = listOf(if (pdf) "pdf" else "xlsx", uri.toString()) }
+    LaunchedEffect(saving, table != null) {
+        val (kind, uri) = saving ?: return@LaunchedEffect
+        if (table == null) return@LaunchedEffect
+        // Not in this effect: it ends as soon as [saving] is cleared.
         scope.launch {
             working = true
-            runCatching { withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt")!!.use { write(it, pdf) } } }
-                .onSuccess { graph.message.value = saved }.onFailure { graph.message.value = failed }
+            runCatching {
+                withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(android.net.Uri.parse(uri), "wt")!!.use { write(it, kind == "pdf") } }
+            }.onSuccess { graph.message.value = saved }.onFailure { graph.message.value = failed }
             working = false
         }
+        saving = null
     }
     fun share(pdf: Boolean) = scope.launch {
         working = true

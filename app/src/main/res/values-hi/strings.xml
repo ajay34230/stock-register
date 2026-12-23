@@ -479,4 +479,7 @@
     <string name="roll_80">80 mm रोल: 72 × 50 mm</string>
     <string name="grp_deliveries">आया हुआ माल</string>
     <string name="grp_packets">पैकेट</string>
+    <string name="err_destination">चुनें कि माल कहाँ जाएगा।</string>
+    <string name="err_whole_packets">पूरे पैकेट इतने नहीं हैं। मात्रा %1$s में लिखें।</string>
+    <string name="err_custom">अपनी हर जानकारी को अलग नाम दें।</string>
 </resources>

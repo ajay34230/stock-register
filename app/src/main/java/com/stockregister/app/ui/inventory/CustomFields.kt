@@ -22,6 +22,12 @@ fun writeCustom(fields: List<Pair<String, String>>): String {
     return o.toString()
 }
 
+/** False when [writeCustom] would lose something typed: a value without a name, or a name used twice. */
+fun customValid(flat: List<String>): Boolean {
+    val filled = flat.chunked(2).filter { it[1].isNotBlank() }.map { it[0].trim() }
+    return filled.none { it.isEmpty() } && filled.distinct().size == filled.size
+}
+
 /** Editor over the JSON form of custom fields; blank rows are dropped on save. */
 @Composable
 fun CustomFields(value: List<String>, onChange: (List<String>) -> Unit) {

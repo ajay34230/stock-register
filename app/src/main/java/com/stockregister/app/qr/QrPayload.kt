@@ -57,7 +57,7 @@ object QrPayload {
         data class PlainText(val text: String) : Parsed
     }
 
-    private fun clean(value: String) = Normalizer.normalize(value.replace("\r\n", "\n").replace('\r', '\n'), Normalizer.Form.NFC)
+    internal fun clean(value: String) = Normalizer.normalize(value.replace("\r\n", "\n").replace('\r', '\n'), Normalizer.Form.NFC)
 
     private fun escape(value: String) = value.replace("\\", "\\\\").replace("\n", "\\n")
 

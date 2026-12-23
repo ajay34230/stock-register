@@ -23,6 +23,9 @@ sealed interface LabelTarget {
 
 data class LabelData(val label: Label, val fields: List<Pair<String, String>>)
 
+/** Text in a code is stored in one Unicode form; the register keeps what was typed. */
+private fun same(a: String?, b: String?): Boolean = a == b || (a != null && b != null && QrPayload.clean(a) == QrPayload.clean(b))
+
 data class Comparison(val key: String, val printed: String, val current: String) {
     val changed get() = printed != current
 }
@@ -154,11 +157,13 @@ class Labels(private val db: AppDatabase, private val clock: AppClock = AppClock
 
         // A printed value must be the current one or one that the audit log shows was current earlier.
         suspend fun wasEver(value: String?, now: Set<String>, entities: List<String>, field: String): Boolean =
-            value == null || value in now || entities.any { id -> db.master().audit(id).any { it.field == field && it.oldValue == value } }
+            value == null || now.any { same(it, value) } || entities.any { id -> db.master().audit(id).any { it.field == field && same(it.oldValue, value) } }
 
         if (!wasEver(printed[Key.ITEM_ID], setOf(item.code), listOf(item.id), "code")) return Resolution.Mismatch
+        // The label as it stands now: a corrected batch is followed everywhere the match is used.
+        val today = if (label.kind == LabelKind.BATCH) label.copy(batch = batchOf(label)) else label
         val receiptIds = when (label.kind) {
-            LabelKind.BATCH -> batchOf(label).let { batch -> db.stock().receipts(item.id).filter { it.batch == batch }.map { it.id } }
+            LabelKind.BATCH -> db.stock().receipts(item.id).filter { it.batch == today.batch }.map { it.id }
             LabelKind.RECEIPT, LabelKind.PACKET -> listOf(label.receiptId!!)
             else -> emptyList()
         }
@@ -174,8 +179,8 @@ class Labels(private val db: AppDatabase, private val clock: AppClock = AppClock
         ).mapNotNull { key ->
             val was = printed[key]
             val isNow = now[key]
-            if (was == null && isNow == null) null else Comparison(key, was.orEmpty(), isNow.orEmpty())
+            if (was == null && isNow == null) null else Comparison(key, was.orEmpty(), if (same(isNow, was)) was.orEmpty() else isNow.orEmpty())
         }.filter { it.printed.isNotEmpty() }
-        return Resolution.Match(label, item, current, rowsOf(label), compared)
+        return Resolution.Match(today, item, current, rowsOf(label), compared)
     }
 }

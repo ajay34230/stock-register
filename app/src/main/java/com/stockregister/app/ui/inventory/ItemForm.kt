@@ -59,6 +59,7 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
     var more by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<MasterError?>(null) }
     var saveFailed by remember { mutableStateOf(false) }
+    var customError by remember { mutableStateOf(false) }
 
     fun typed() = listOf(name, unit, category, minimum, code, precision.toString(), pack, notes, photo.orEmpty()) + custom.filter { it.isNotBlank() }
     /** The form as it was opened or last saved; null until an existing item is read. */
@@ -105,6 +106,11 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
     fun save(thenReceive: Boolean) {
         error = null
         saveFailed = false
+        customError = !customValid(custom)
+        if (customError) {
+            more = true
+            return
+        }
         val min = if (minimum.isBlank()) 0L else Qty.parse(minimum)
         val packMicro = if (pack.isBlank()) null else Qty.parse(pack)?.takeIf { it > 0 }
         if (min == null || (pack.isNotBlank() && (packMicro == null || !packChecked))) {
@@ -140,7 +146,14 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
             Icon(painterResource(R.drawable.ic_warning), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
             Text(stringResource(R.string.duplicate_warning, duplicate))
         }
-        Picker(stringResource(R.string.field_unit), units.map { it.code to it.code }, unit, { unit = it; precision = -1 }, tag = "unit")
+        Picker(stringResource(R.string.field_unit), units.map { it.code to it.code }, unit, {
+            if (it != unit) {
+                // Pack size and low stock level were typed for the old unit: show them again and ask to confirm.
+                packChecked = false
+                if (pack.isNotBlank() || minimum.isNotBlank()) more = true
+            }
+            unit = it; precision = -1
+        }, tag = "unit")
         MoreDetails(more) { more = !more }
         if (more) {
             Field(category, { category = it }, stringResource(R.string.field_category), tag = "category")
@@ -167,7 +180,7 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
             Field(notes, { notes = it }, stringResource(R.string.field_notes), singleLine = false)
         }
 
-        ErrorText(error?.let { masterErrorText(it) } ?: if (saveFailed) stringResource(R.string.err_save) else null)
+        ErrorText(error?.let { masterErrorText(it) } ?: if (customError) stringResource(R.string.err_custom) else if (saveFailed) stringResource(R.string.err_save) else null)
         if (itemId != null) BigButton(stringResource(R.string.save), { save(false) }, enabled = !submit.busy, tag = "save") else {
             BigButton(stringResource(R.string.save_and_receive), { save(true) }, enabled = !submit.busy, tag = "save_receive")
             OutlinedButton({ save(false) }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("save"), enabled = !submit.busy) {

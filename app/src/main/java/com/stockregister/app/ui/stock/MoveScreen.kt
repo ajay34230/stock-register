@@ -18,7 +18,6 @@ import com.stockregister.app.data.Item
 import com.stockregister.app.data.OpType
 import com.stockregister.app.data.StockRow
 import com.stockregister.app.data.StockStatus
-import com.stockregister.app.data.UNASSIGNED_LOCATION_ID
 import com.stockregister.app.stock.*
 import com.stockregister.app.ui.*
 import com.stockregister.app.ui.components.*
@@ -75,8 +74,8 @@ internal fun inScope(row: StockRow, scope: String): Boolean {
     }
 }
 
-/** The only place stock at [from] can move to, or Unassigned when there is a choice to make. */
-fun defaultDestination(all: List<String>, from: Set<String>): String = (all - from).singleOrNull() ?: UNASSIGNED_LOCATION_ID
+/** The only place stock at [from] can move to, or empty when there is a choice to make. */
+fun defaultDestination(all: List<String>, from: Set<String>): String = (all - from).singleOrNull().orEmpty()
 
 /** The split shown to the user before confirming, or null when the source cannot supply it. */
 fun planFor(rows: List<StockRow>, item: Item, unit: String, entered: Long): List<Portion>? {
@@ -118,7 +117,7 @@ fun MoveScreen(type: OpType, itemId: String, scope: String = "") {
     var source by rememberSaveable { mutableStateOf(scope.ifEmpty { "auto" }) }
     var quantity by rememberSaveable { mutableStateOf("") }
     var unit by rememberSaveable { mutableStateOf("") }
-    var destination by rememberSaveable { mutableStateOf(UNASSIGNED_LOCATION_ID) }
+    var destination by rememberSaveable { mutableStateOf("") }
     var destinationChosen by rememberSaveable { mutableStateOf(false) }
     var more by rememberSaveable { mutableStateOf(false) }
     var party by rememberSaveable { mutableStateOf("") }
@@ -128,6 +127,7 @@ fun MoveScreen(type: OpType, itemId: String, scope: String = "") {
     var error by remember { mutableStateOf<StockError?>(null) }
     var stale by remember { mutableStateOf<Long?>(null) }
     var saveFailed by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<Int?>(null) }
 
     val current = item
     if (current != null && unit.isEmpty()) unit = current.baseUnit
@@ -194,15 +194,15 @@ fun MoveScreen(type: OpType, itemId: String, scope: String = "") {
         val fromInSight = type != OpType.ISSUE || scope.isNotEmpty()
         if (fromInSight) from()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Field(quantity, { quantity = it; error = null; stale = null }, stringResource(R.string.field_quantity),
+            Field(quantity, { quantity = it; error = null; stale = null; note = null }, stringResource(R.string.field_quantity),
                 Modifier.weight(1.4f), number = true, tag = "quantity")
             Picker(stringResource(R.string.field_unit), unitsFor(current, units.map { it.code }).map { it to it }, unit, { unit = it }, Modifier.weight(1f))
         }
         Text("${stringResource(R.string.status_available)}: ${amount(chosen.sumOf { it.balance.qtyMicro }, current.baseUnit)}")
         if (chosen.isEmpty()) Text(stringResource(R.string.no_source), color = MaterialTheme.colorScheme.error)
         if (type == OpType.TRANSFER) {
-            Picker(stringResource(R.string.field_to), locations.map { it.id to it.name }, destination, { destination = it; destinationChosen = true }, tag = "destination")
-            NewLocationButton { destination = it; destinationChosen = true }
+            Picker(stringResource(R.string.field_to), locations.map { it.id to it.name }, destination, { destination = it; destinationChosen = true; note = null }, tag = "destination")
+            NewLocationButton { destination = it; destinationChosen = true; note = null }
         }
         if (type == OpType.ISSUE) Field(party, { party = it }, stringResource(R.string.field_recipient))
         if (plan != null) {
@@ -224,7 +224,8 @@ fun MoveScreen(type: OpType, itemId: String, scope: String = "") {
             if (!needsReason) Field(reason, { reason = it }, stringResource(R.string.field_reason), tag = "reason")
         }
         ErrorText(
-            error?.let { stockErrorText(it, current.baseUnit) }
+            note?.let { stringResource(it, current.baseUnit) }
+                ?: error?.let { stockErrorText(it, current.baseUnit) }
                 ?: stale?.let { stringResource(R.string.err_stale, amount(it, current.baseUnit)) }
                 ?: if (saveFailed) stringResource(R.string.err_save) else null,
         )
@@ -232,14 +233,18 @@ fun MoveScreen(type: OpType, itemId: String, scope: String = "") {
             error = null
             saveFailed = false
             stale = null
+            val noPlace = type == OpType.TRANSFER && destination.isEmpty()
+            val noPackets = plan == null && unit == Units.PACKET && current.baseUnit != Units.PACKET
             error = when {
                 entered == null || entered <= 0 -> StockError.InvalidQuantity
+                noPlace || noPackets -> null
                 plan == null -> StockError.Insufficient(chosen.sumOf { it.balance.qtyMicro })
                 needsReason && reason.isBlank() -> StockError.ReasonRequired
                 type == OpType.TRANSFER && plan.any { it.bucket.locationId == destination } -> StockError.SameLocation
                 else -> null
             }
-            confirming = error == null
+            note = if (error != null) null else if (noPlace) R.string.err_destination else if (noPackets) R.string.err_whole_packets else null
+            confirming = error == null && note == null
         }, tag = "save")
     }
 

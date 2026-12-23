@@ -28,6 +28,7 @@ import com.stockregister.app.ui.*
 import com.stockregister.app.ui.components.*
 import com.stockregister.app.ui.inventory.CustomFields
 import com.stockregister.app.ui.inventory.likeEscape
+import com.stockregister.app.ui.inventory.customValid
 import com.stockregister.app.ui.inventory.writeCustom
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -141,6 +142,7 @@ fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String 
     var confirming by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<StockError?>(null) }
     var saveFailed by remember { mutableStateOf(false) }
+    var customError by remember { mutableStateOf(false) }
 
     val locations by remember { graph.db.master().locations() }.collectAsState(emptyList())
     val units by remember { graph.db.master().units() }.collectAsState(emptyList())
@@ -171,7 +173,7 @@ fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String 
             itemId = target.id, enteredMicro = value, unit = unit, locationId = location, receivedDate = received,
             supplier = supplier, reference = reference, batch = batch, mfgDate = mfg.ifEmpty { null },
             expiryDate = expiry.ifEmpty { null }, customJson = writeCustom(custom.chunked(2).map { it[0] to it[1] }),
-            packetSerials = if (unit == Units.PACKET) serials.lines() else emptyList(),
+            packetSerials = serials.lines(),
         )
         submit.submit({ graph.stock.receive(opId, request) }, { saveFailed = true; confirming = false }) { result ->
             confirming = false
@@ -219,14 +221,18 @@ fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String 
                 Field(reference, { reference = it }, stringResource(R.string.field_reference))
                 Field(batch, { batch = it }, stringResource(R.string.field_batch))
                 DateField(stringResource(R.string.field_mfg), mfg, { mfg = it })
-                if (unit == Units.PACKET) Field(serials, { serials = it }, stringResource(R.string.field_packet_ids), singleLine = false)
+                // Typed IDs stay in sight when the unit changes, so that they are never dropped unseen.
+                if (unit == Units.PACKET || serials.isNotBlank()) Field(serials, { serials = it }, stringResource(R.string.field_packet_ids), singleLine = false)
                 CustomFields(custom) { custom = it }
             }
-            ErrorText(error?.let { stockErrorText(it, current.baseUnit) } ?: if (saveFailed) stringResource(R.string.err_save) else null)
+            ErrorText(error?.let { stockErrorText(it, current.baseUnit) } ?: if (customError) stringResource(R.string.err_custom) else if (saveFailed) stringResource(R.string.err_save) else null)
             BigButton(stringResource(R.string.save), {
                 error = null
                 saveFailed = false
+                customError = !customValid(custom)
                 if (entered == null || entered <= 0) error = StockError.InvalidQuantity
+                else if (customError) more = true
+                else if (serials.isNotBlank() && unit != Units.PACKET) { error = StockError.PacketMismatch; more = true }
                 else if (base == null) error = StockError.TooPrecise
                 else confirming = true
             }, tag = "save")

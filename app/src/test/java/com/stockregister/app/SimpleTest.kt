@@ -15,11 +15,13 @@ import com.stockregister.app.report.ReportType
 import com.stockregister.app.ui.AppRoot
 import com.stockregister.app.ui.reports.reportGroups
 import com.stockregister.app.ui.showDate
+import com.stockregister.app.ui.inventory.customValid
 import com.stockregister.app.ui.stock.defaultDestination
 import com.stockregister.app.ui.theme.StockTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -88,9 +90,9 @@ class SimpleTest {
         val here = UNASSIGNED_LOCATION_ID
         assertEquals("rack", defaultDestination(listOf(here, "rack"), setOf(here)))
         assertEquals(here, defaultDestination(listOf(here, "rack"), setOf("rack")))
-        assertEquals(here, defaultDestination(listOf(here, "rack", "shop"), setOf(here)))
-        assertEquals(here, defaultDestination(listOf(here, "rack"), setOf(here, "rack")))
-        assertEquals(here, defaultDestination(listOf(here), setOf(here)))
+        assertEquals("", defaultDestination(listOf(here, "rack", "shop"), setOf(here)))
+        assertEquals("", defaultDestination(listOf(here, "rack"), setOf(here, "rack")))
+        assertEquals("", defaultDestination(listOf(here), setOf(here)))
     }
 
     @Test fun transferGoesToTheOnlyOtherPlace() {
@@ -98,6 +100,32 @@ class SimpleTest {
         start(); go("move/TRANSFER/$item")
         rule.waitUntilAtLeastOneExists(hasTestTag("destination") and hasText("Rack 1"), 10_000)
         rule.onNodeWithTag("source").assertExists()
+    }
+
+    @Test fun transferWithSeveralPlacesAsksWhereInsteadOfShowingNoStock() {
+        val item = f.item(); f.receive(item, "5", "kg"); f.location("Rack 1"); f.location("Rack 2")
+        start(); go("move/TRANSFER/$item"); await("quantity")
+        rule.onNodeWithText("Available: 5 kg").assertExists()
+        rule.onNodeWithTag("quantity").performTextReplacement("2"); tap("save")
+        rule.onNodeWithText("Choose where the stock goes.").assertExists()
+        rule.onNodeWithTag("confirm_source").assertDoesNotExist()
+    }
+
+    @Test fun customFieldsThatWouldBeLostAreRefused() {
+        assertTrue(customValid(listOf("Colour", "Red", "", "", "Size", "")))
+        assertFalse(customValid(listOf("", "Red")))
+        assertFalse(customValid(listOf("Colour", "Red", "Colour ", "Blue")))
+    }
+
+    @Test fun aRestoredLabelShowsTheStockOfNow() {
+        fun label(name: String, qty: String) = com.stockregister.app.ui.qr.LabelDraft.from(listOf(
+            QrPayload.Key.NAME to name, QrPayload.Key.QUANTITY to qty))
+        val now = label("Rice", "8")
+        val saved = label("Rice", "10").copy(widthMm = "50")
+        assertEquals("8", saved.refreshed(now)[QrPayload.Key.QUANTITY])
+        assertEquals("50", saved.refreshed(now).widthMm)
+        assertEquals("My title", saved.copy(title = "My title").refreshed(now).title)
+        assertEquals("Brown rice", saved.refreshed(label("Brown rice", "8")).title)
     }
 
     @Test fun issueShowsWhatIsTakenAndKeepsTheRestBehindMoreDetails() {
