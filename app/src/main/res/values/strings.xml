@@ -444,4 +444,5 @@
     <string name="printed_quantity">Printed quantity</string>
     <string name="receive_similar">Receive into this item</string>
     <string name="receive_similar_note">The printed quantity is not copied. Count the stock and enter it yourself.</string>
+    <string name="imp_rows">Opening Stock rows: %1$s</string>
 </resources>

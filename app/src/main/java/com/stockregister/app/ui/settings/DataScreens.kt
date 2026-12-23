@@ -285,6 +285,10 @@ fun ImportScreen() {
                 Text(stringResource(R.string.imp_row, it.sheet, it.row, stringResource(problemText(it.problem))), color = MaterialTheme.colorScheme.error)
             }
         }
+        if (current.batchNotes.isNotEmpty()) SectionCard {
+            Text(stringResource(R.string.warn_batch))
+            Text(stringResource(R.string.imp_rows, current.batchNotes.take(100).joinToString()), style = MaterialTheme.typography.bodySmall)
+        }
         BigButton(stringResource(R.string.imp_do), {
             state.busy = true
             state.viewModelScope.launch {
