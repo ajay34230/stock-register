@@ -7,10 +7,10 @@ Written in Kotlin with Jetpack Compose and Material 3. English and Hindi.
 
 ## What it does
 
-- **Items and stock:** receive, issue, transfer, return, quarantine, release, mark damaged and dispose. Batches, expiry dates, locations, suppliers, packet IDs, photos and custom fields.
+- **Items and stock:** receive, issue, transfer, return, quarantine, release, mark damaged and remove from stock. Batches, expiry dates, locations, suppliers, packet IDs, photos and custom fields.
 - **Exact quantities:** kg/g and L/mL are converted exactly. Packets are converted with a pack size that you confirm for the item.
 - **Safe records:** entries are never changed. A mistake is undone with a linked opposite entry. Issue takes the earliest expiry first.
-- **Stock count:** count one location, scan packets, see differences, then approve the adjustments.
+- **Stock count:** count one location, scan packets, see differences, then finish the count.
 - **QR labels:** type a label by hand, or make one from an item, batch, receipt, location or packet. The code holds plain text that a normal QR reader can show.
 - **Printing:** several labels per page, common or custom paper sizes, PDF, PNG, Android printing, and TSPL or ESC/POS Bluetooth printers. **No physical printer has been tested.**
 - **Reports:** eleven reports with filters, saved as PDF or Excel (.xlsx).
