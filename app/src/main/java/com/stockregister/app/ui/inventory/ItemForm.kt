@@ -10,6 +10,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -24,6 +26,13 @@ import com.stockregister.app.ui.components.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.Normalizer
+import java.util.Locale
+
+private val ignoredInNames = Regex("""(?!(?<=\d)[.,/](?=\d))[^\p{L}\p{M}\p{N}]""")
+
+/** Names that differ only in case, spaces or punctuation share one key. "1.5" and "15" stay different, and so do Hindi vowel signs. */
+fun nameKey(name: String) = Normalizer.normalize(name, Normalizer.Form.NFKC).lowercase(Locale.ROOT).replace(ignoredInNames, "")
 
 @Composable
 /** [seedName] and [seedUnit] prefill a draft made from a scanned label. */
@@ -50,7 +59,10 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
     var more by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<MasterError?>(null) }
     var saveFailed by remember { mutableStateOf(false) }
-    var duplicate by remember { mutableStateOf(false) }
+
+    fun typed() = listOf(name, unit, category, minimum, code, precision.toString(), pack, notes, photo.orEmpty()) + custom.filter { it.isNotBlank() }
+    /** The form as it was opened or last saved; null until an existing item is read. */
+    var start by rememberSaveable { mutableStateOf(if (itemId == null) typed() else null) }
 
     val units by remember { graph.db.master().units() }.collectAsState(emptyList())
 
@@ -62,16 +74,23 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
             pack = it.packMicro?.let(Qty::format).orEmpty(); packChecked = it.packMicro != null
             notes = it.notes; photo = it.photo; custom = readCustom(it.customJson).flatMap { p -> listOf(p.first, p.second) }
         }
+        start = typed()
         loaded = true
     }
     LaunchedEffect(seedUnit) {
         if (seeded || seedUnit.isNullOrEmpty()) return@LaunchedEffect
-        graph.db.master().unit(seedUnit)?.let { unit = it.code }
+        graph.db.master().unit(seedUnit)?.let {
+            unit = it.code
+            start = start?.toMutableList()?.also { list -> list[1] = unit }
+        }
         seeded = true
     }
-    LaunchedEffect(name) {
-        duplicate = name.isNotBlank() && graph.db.items().byName(name.trim()).any { it.id != itemId }
+    val others by produceState(emptyMap<String, String>()) {
+        value = withContext(Dispatchers.Default) {
+            graph.db.items().all().filter { !it.archived && it.id != itemId }.associate { nameKey(it.name) to it.name } - ""
+        }
     }
+    val duplicate = others[nameKey(name)]
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -100,6 +119,7 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
             when (result) {
                 is MasterResult.Failed -> error = result.error
                 is MasterResult.Saved -> {
+                    start = typed()
                     graph.message.value = saved
                     nav.popBackStack()
                     if (thenReceive) nav.navigate("receive?item=${result.id}")
@@ -109,9 +129,12 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
         }
     }
 
-    Page(stringResource(if (itemId == null) R.string.item_new else R.string.item_edit), onBack = { nav.popBackStack() }) {
+    Page(stringResource(if (itemId == null) R.string.item_new else R.string.item_edit), onBack = { nav.popBackStack() }, dirty = start != null && start != typed()) {
         Field(name, { name = it }, stringResource(R.string.field_name), tag = "name")
-        if (duplicate) Text(stringResource(R.string.duplicate_warning), color = MaterialTheme.colorScheme.tertiary)
+        if (duplicate != null) Row(Modifier.testTag("duplicate"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(painterResource(R.drawable.ic_warning), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.duplicate_warning, duplicate))
+        }
         Picker(stringResource(R.string.field_unit), units.map { it.code to it.code }, unit, { unit = it; precision = -1 }, tag = "unit")
         Field(category, { category = it }, stringResource(R.string.field_category))
         Field(minimum, { minimum = it }, stringResource(R.string.field_minimum), number = true)
@@ -126,12 +149,9 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
             )
             Field(pack, { pack = it; packChecked = false }, stringResource(R.string.field_pack), number = true)
             if (pack.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(packChecked, { packChecked = it })
-                    Text(stringResource(R.string.field_pack_confirm))
-                }
+                CheckRow(stringResource(R.string.field_pack_confirm), packChecked, { packChecked = it }, Modifier.fillMaxWidth())
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Photo(photo, Modifier.size(72.dp))
                 OutlinedButton({ picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                     Text(stringResource(if (photo == null) R.string.photo_add else R.string.photo_change))
