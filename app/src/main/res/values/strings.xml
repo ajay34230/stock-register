@@ -477,4 +477,6 @@
     <string name="print_test">Print one test label</string>
     <string name="roll_58">58 mm roll: 48 × 60 mm</string>
     <string name="roll_80">80 mm roll: 72 × 50 mm</string>
+    <string name="grp_deliveries">Deliveries</string>
+    <string name="grp_packets">Packets</string>
 </resources>

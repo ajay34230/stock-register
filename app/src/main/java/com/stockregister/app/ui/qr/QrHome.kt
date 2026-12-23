@@ -74,30 +74,31 @@ fun TargetScreen(itemId: String) {
     val rows by remember { graph.db.stock().watchStock(itemId) }.collectAsState(emptyList())
 
     @Composable
-    fun option(text: String, route: String) {
-        OutlinedButton({ nav.navigate(route) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(text) }
-    }
+    fun option(text: String, route: String) = LinkRow(text) { nav.navigate(route) }
 
+    val batches = receipts.map { it.batch }.filter { it.isNotEmpty() }.distinct()
+    val locations = rows.distinctBy { it.balance.locationId }
+    val packets = rows.filter { it.packetSerial != null }.distinctBy { it.balance.packetKey }
     Page(stringResource(R.string.choose_scope), onBack = { nav.popBackStack() }) {
         Text(item?.name.orEmpty(), style = MaterialTheme.typography.titleLarge)
-        option(stringResource(R.string.scope_item), editorRoute("ITEM", itemId))
-        receipts.map { it.batch }.filter { it.isNotEmpty() }.distinct().forEach {
-            option(stringResource(R.string.scope_batch, it), editorRoute("BATCH", itemId, it))
+        BigButton(stringResource(R.string.scope_item), { nav.navigate(editorRoute("ITEM", itemId)) }, tag = "scope_item")
+        if (batches.isNotEmpty()) SectionCard(stringResource(R.string.grp_batch)) {
+            batches.forEach { option(it, editorRoute("BATCH", itemId, it)) }
         }
-        if (rows.distinctBy { it.balance.receiptId }.size > 1) option(stringResource(R.string.all_receipts), editorRoute("RECEIPTS", itemId))
-        receipts.forEach { receipt ->
-            val name = listOf(receipt.receivedDate, receipt.batch, receipt.expiryDate.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
-            option(stringResource(R.string.scope_receipt, name), editorRoute("RECEIPT", itemId, receipt.id))
+        if (receipts.isNotEmpty()) SectionCard(stringResource(R.string.grp_deliveries)) {
+            if (rows.distinctBy { it.balance.receiptId }.size > 1) option(stringResource(R.string.all_receipts), editorRoute("RECEIPTS", itemId))
+            receipts.forEach { receipt ->
+                val parts = listOf(showDate(receipt.receivedDate), receipt.batch, receipt.expiryDate?.let { showDate(it) }.orEmpty())
+                option(stringResource(R.string.scope_receipt, parts.filter { it.isNotEmpty() }.joinToString(" · ")), editorRoute("RECEIPT", itemId, receipt.id))
+            }
         }
-        rows.distinctBy { it.balance.locationId }.forEach {
-            option(stringResource(R.string.scope_location, it.locationName), editorRoute("LOCATION", itemId, it.balance.locationId))
+        if (locations.isNotEmpty()) SectionCard(stringResource(R.string.grp_location)) {
+            locations.forEach { option(it.locationName, editorRoute("LOCATION", itemId, it.balance.locationId)) }
         }
-        val packets = rows.filter { it.packetSerial != null }.distinctBy { it.balance.packetKey }
-        if (packets.isNotEmpty()) {
+        if (packets.isNotEmpty()) SectionCard(stringResource(R.string.grp_packets)) {
             option(stringResource(R.string.all_packets), editorRoute("PACKETS", itemId))
             packets.forEach {
-                option(stringResource(R.string.scope_packet, it.packetSerial!!),
-                    editorRoute("PACKET", itemId, it.balance.receiptId, it.balance.packetKey))
+                option(it.packetSerial!!, editorRoute("PACKET", itemId, it.balance.receiptId, it.balance.packetKey))
             }
         }
     }

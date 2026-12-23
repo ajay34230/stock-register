@@ -6,6 +6,7 @@ import android.system.Os
 import android.system.OsConstants
 import androidx.room.Room
 import androidx.room.withTransaction
+import com.stockregister.app.data.LABEL_LAYOUT_SETTING
 import com.stockregister.app.data.AppDatabase
 import com.stockregister.app.stock.Reconciler
 import com.stockregister.app.sys.Photos
@@ -96,12 +97,13 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
         val source = File(db.openHelper.writableDatabase.path!!)
         val photos = db.withTransaction {
             val named = db.items().photos().toSet()
-            val templates = db.master().templateSpecs()
+            // Saved labels and the usual label layout may name a logo.
+            val layouts = db.master().templateSpecs() + listOfNotNull(db.master().setting(LABEL_LAYOUT_SETTING))
             source.copyTo(target, overwrite = true)
             val wal = File(source.path + "-wal")
             if (wal.exists()) wal.copyTo(File(target.path + "-wal"), overwrite = true)
             Photos.dir(context).listFiles().orEmpty()
-                .filter { file -> file.isFile && (file.name in named || templates.any { file.name in it }) }.sortedBy { it.name }
+                .filter { file -> file.isFile && (file.name in named || layouts.any { file.name in it }) }.sortedBy { it.name }
         }
         SQLiteDatabase.openDatabase(target.path, null, SQLiteDatabase.OPEN_READWRITE).use { copy ->
             copy.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }

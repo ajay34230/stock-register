@@ -7,6 +7,9 @@ import com.stockregister.app.core.Qty
 import com.stockregister.app.core.Units
 import java.util.UUID
 
+/** Setting that holds the label layout used last. */
+const val LABEL_LAYOUT_SETTING = "label_layout"
+
 data class ItemDraft(
     val name: String,
     val code: String = "",

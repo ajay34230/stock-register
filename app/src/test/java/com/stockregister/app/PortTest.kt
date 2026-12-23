@@ -132,6 +132,16 @@ class PortTest {
         return Triple(live, file, reference)
     }
 
+    @Test fun logoOfTheUsualLabelLayoutIsInTheBackup() = runBlocking {
+        val live = open()
+        seed(live, "5", "a-photo.jpg")
+        Photos.file(f.context, "a-logo.jpg").writeText("logo")
+        Photos.file(f.context, "unused.jpg").writeText("old")
+        live.db.master().putSetting(com.stockregister.app.data.Setting(com.stockregister.app.data.LABEL_LAYOUT_SETTING, """{"logo":"a-logo.jpg"}"""))
+        assertEquals("the item photo and the logo, not the unused file", 2, Backup(f.context, name).stage(backupOf(live).inputStream()).photos)
+        live.db.close()
+    }
+
     @Test fun restoreRoundTripKeepsStockPhotosAndOldReferences() = runBlocking {
         val (live, file, reference) = setUpBackup()
         val backup = Backup(f.context, name)

@@ -72,7 +72,7 @@ UUID TEXT primary keys. Calendar dates are ISO `yyyy-MM-dd` TEXT; instants are e
 | audit_log | at, entity, entityId, field, oldValue, newValue |
 | alert_state | recordId, kind, threshold, shownAt; PK(recordId, kind, threshold) |
 | import_log | fileSha256, rowKey UNIQUE, at |
-| setting | key PK, value (language, theme, reminder days, printer) |
+| setting | key PK, value (language, theme, reminder days, printer, `label_layout`) |
 
 Indexes: item(name), item(category), receipt(itemId, expiryDate), receipt(batch), receipt(supplier), movement(opId), movement(itemId, seq), movement(receiptId), movement(issueMovementId), stock_op(localDate, type), balance(itemId), balance(locationId), label(itemId).
 

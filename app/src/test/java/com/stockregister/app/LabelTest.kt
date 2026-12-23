@@ -296,7 +296,7 @@ class LabelTest {
         node("print_Nomenclature").assertHeightIsAtLeast(48.dp)
         shot("19-editor-hindi")
         node("print"); shot("20-editor-hindi-buttons")
-        node("more_options").performClick(); node("gap"); shot("21-editor-hindi-paper")
+        node("more_details").performClick(); node("gap"); shot("21-editor-hindi-paper")
     }
 
     private fun shot(name: String) {

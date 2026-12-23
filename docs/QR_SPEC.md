@@ -24,6 +24,8 @@ Encode: 300 characters per value, 20 custom fields, 1200 UTF-8 bytes in total. E
 Parse: 4096 bytes, 64 lines.
 Density: module size = QR box mm / (modules + 8). Below 0.33 mm warn; below 0.20 mm block. Raster output uses whole dots per module.
 
+The encoder reads each code back. If the standard mask does not read, it tries the other seven masks; all are valid QR codes. If none reads, the label is not printed.
+
 ## Parsing
 
 Strip a BOM, normalise line ends, split at the first colon, remove one following space, unescape.
@@ -35,7 +37,7 @@ Strip a BOM, normalise line ends, split at the first colon, remove one following
 | Duplicate key ignoring case, line without colon, bad escape, invalid reference UUID or quantity | `Malformed(reason, text)` |
 | Anything else | `PlainText(text)` |
 
-Never throw, open links or write data. Show text with control and bidirectional override characters made visible.
+Never throw, open links or write data. Show text with control, zero-width and bidirectional characters made visible.
 
 ## Resolution
 

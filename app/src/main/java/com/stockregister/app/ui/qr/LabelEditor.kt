@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.stockregister.app.AppGraph
 import com.stockregister.app.R
+import com.stockregister.app.data.LABEL_LAYOUT_SETTING
 import com.stockregister.app.data.Setting
 import com.stockregister.app.data.Template
 import com.stockregister.app.print.*
@@ -57,7 +58,6 @@ private val roll58 = Preset("48", "60", true)
 private val roll80 = Preset("72", "50", true)
 private val presets = listOf(Preset("50", "30"), Preset("63.5", "38.1"), Preset("70", "40"), Preset("100", "50"), roll58, roll80)
 
-private const val LAYOUT_SETTING = "label_layout"
 private const val PREVIEW_WAIT_MS = 200L
 private const val NAMES_SHOWN = 10
 
@@ -84,7 +84,7 @@ private class Ready(val draft: LabelDraft, val specs: List<LabelSpec>, val sheet
 
 /** Content for a route made by [editorRoute]. More than one draft means bulk labels. */
 private suspend fun load(graph: AppGraph, parts: List<String>, manualId: String): List<LabelDraft> {
-    val layout = graph.db.master().setting(LAYOUT_SETTING)
+    val layout = graph.db.master().setting(LABEL_LAYOUT_SETTING)
     suspend fun linked(target: LabelTarget): LabelDraft {
         val receipt = (target as? LabelTarget.Receipt)?.receiptId ?: (target as? LabelTarget.Packet)?.receiptId
         // The receipt's own value comes first where both use one name.
@@ -235,7 +235,7 @@ fun LabelEditor(route: String) {
     suspend fun record(done: Ready) {
         if (manual) graph.labels.saveSnapshot(done.draft.reference, done.specs.first().payload)
         // A template has its own layout, which must not become the usual one.
-        if (parts[0] != "TEMPLATE") graph.db.master().putSetting(Setting(LAYOUT_SETTING, done.draft.layoutJson()))
+        if (parts[0] != "TEMPLATE") graph.db.master().putSetting(Setting(LABEL_LAYOUT_SETTING, done.draft.layoutJson()))
     }
 
     LaunchedEffect(saving, settled, job.busy) {
@@ -415,7 +415,7 @@ fun LabelEditor(route: String) {
             title = { Text(stringResource(R.string.bt_choose)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Picker(stringResource(R.string.bt_language), listOf("TSPL" to "TSPL", "ESCPOS" to "ESC/POS"), language, { language = it })
+                    Picker(stringResource(R.string.bt_language), printerTypes(), language, { language = it })
                     if (printers.isEmpty()) Text(stringResource(R.string.bt_none))
                     printers.forEach { printer ->
                         Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
@@ -530,7 +530,7 @@ private fun PaperCard(draft: LabelDraft, bulk: Boolean, update: (LabelDraft) -> 
         }
         // A wrong value is never hidden.
         val open = more || !draft.marginValid || !draft.gapValid || !draft.startValid
-        TextButton({ more = !open }, Modifier.heightIn(min = 48.dp).testTag("more_options")) { Text(stringResource(if (open) R.string.less_details else R.string.more_details)) }
+        MoreDetails(open) { more = !open }
         if (open) {
             if (!draft.roll) {
                 Field(draft.start, { update(draft.copy(start = it)) }, stringResource(R.string.start_position),

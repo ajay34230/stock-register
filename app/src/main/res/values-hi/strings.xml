@@ -477,4 +477,6 @@
     <string name="print_test">एक जाँच लेबल प्रिंट करें</string>
     <string name="roll_58">58 mm रोल: 48 × 60 mm</string>
     <string name="roll_80">80 mm रोल: 72 × 50 mm</string>
+    <string name="grp_deliveries">आया हुआ माल</string>
+    <string name="grp_packets">पैकेट</string>
 </resources>
