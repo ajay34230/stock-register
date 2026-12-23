@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.stockregister.app.R
 import com.stockregister.app.core.Units
@@ -26,7 +27,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun labels(): LabelDao
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val NAME = "stock.db"
 
         /** The ledger is append-only; corrections are new reversal entries. */
@@ -56,10 +57,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Every upgrade keeps all data. Used for the live database and for older backups alike. */
+        val MIGRATIONS = arrayOf(object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE item ADD COLUMN boxMicro INTEGER")
+        })
+
         // No destructive migration is ever configured: an upgrade without a migration must fail, not erase.
         fun build(context: Context, name: String = NAME): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING).addCallback(callback(context)).build()
+                .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING).addMigrations(*MIGRATIONS).addCallback(callback(context)).build()
 
         fun inMemory(context: Context): AppDatabase =
             Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).addCallback(callback(context)).build()

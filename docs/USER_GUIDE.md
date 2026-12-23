@@ -14,7 +14,7 @@ To change the language, open **Settings** and use **Language**.
 1. In **Inventory**, tap the + sign at the top. On first use, tap **Add item** on the **Home** page.
 2. Type the **Item name** and choose the **Unit**. The unit cannot be changed after the first stock entry.
 3. For a low stock warning, tap **More details** and fill in **Warn me when stock falls to**.
-4. If the item comes in packets, tap **More details**. Fill in **In one packet** and tick **I have checked this pack size**.
+4. If the item comes in packets or boxes, tap **More details**. Fill in **In one packet** or **In one box** and tick **I have checked these sizes**. You can then receive and issue in that unit.
 5. Tap **Save and add stock** to enter the first quantity now, or **Save only**.
 
 ### Receive stock
@@ -36,7 +36,7 @@ Expired, damaged and quarantined stock cannot be issued.
 ### Move, return and correct
 
 - Move: open the item, tap **Transfer**, type the quantity, choose **To** and confirm.
-- Return: open the item, tap **More**, then **History**. Open the issue entry and tap **Return**. Returned stock is kept aside. To use it again, tap **More**, then **Release**.
+- Return: open the item, tap **More**, then **History**. Open the issue entry and tap **Return**. You can note the reason and who returned it. Returned stock is kept aside. To use it again, tap **More**, then **Release**.
 - Damaged or bad stock: open the item, tap **More**, then **Quarantine**, **Mark damaged** or **Remove from stock**.
 - Wrong entry: open it in **History**, tap **Undo entry** and write a reason. Both entries stay in the history.
 - Wrong batch or date: open the item and tap **Edit batch details**. The app warns you if the same batch was received with other dates.
@@ -47,6 +47,8 @@ Expired, damaged and quarantined stock cannot be issued.
 2. Type what you counted for each line, or tap **Scan to count**. A packet label is counted by itself. For other labels, type the quantity.
 3. Type 0 if there is none. A line that you leave empty is **Not counted** and will not change.
 4. Tap **Finish count**, then **Confirm**. The app corrects the stock to your count.
+
+Found stock that is not in the list? Tap **Add found stock**, choose the item and the delivery, then type the quantity. If the app says it is recorded at another location, use **Transfer** instead.
 
 If stock moved during the count, the app shows new numbers. Check them and tap **Finish count** again.
 

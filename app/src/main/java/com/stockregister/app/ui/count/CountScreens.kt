@@ -17,6 +17,8 @@ import com.stockregister.app.stock.CountService
 import androidx.compose.ui.platform.testTag
 import com.stockregister.app.core.Qty
 import com.stockregister.app.data.CountRow
+import com.stockregister.app.data.Receipt
+import com.stockregister.app.data.StockRow
 import com.stockregister.app.data.StockStatus
 import com.stockregister.app.data.CountSession
 import com.stockregister.app.data.CountState
@@ -24,6 +26,7 @@ import com.stockregister.app.data.UNASSIGNED_LOCATION_ID
 import com.stockregister.app.stock.CountResult
 import com.stockregister.app.ui.*
 import com.stockregister.app.ui.components.*
+import com.stockregister.app.ui.stock.ItemChooser
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -57,6 +60,7 @@ fun CountScreen(sessionId: String) {
     val nav = LocalNav.current
     val submit: SubmitViewModel = viewModel()
     val opId = rememberSaveable { UUID.randomUUID().toString() }
+    val scope = rememberCoroutineScope()
     /** Goes up when the stored lines changed by other means than typing here. */
     var version by remember { mutableIntStateOf(0) }
     // Saves run one after another and outlive this page, so the last digit typed is never lost.
@@ -97,6 +101,8 @@ fun CountScreen(sessionId: String) {
             lines = graph.db.counts().rows(sessionId)
         }
     }
+    var finding by rememberSaveable { mutableStateOf(false) }
+    var found by rememberSaveable { mutableStateOf<String?>(null) }
     val refreshed = stringResource(R.string.count_refreshed)
     val done = stringResource(R.string.count_done)
     val saveFailed = stringResource(R.string.err_save)
@@ -125,6 +131,9 @@ fun CountScreen(sessionId: String) {
                             Text(stringResource(R.string.count_scan))
                         }
                     }
+                    if (draft) OutlinedButton({ finding = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("add_found")) {
+                        Text(stringResource(R.string.count_add_found))
+                    }
                     if (list.isNotEmpty()) {
                         Text(stringResource(R.string.count_progress, list.count { it.line.countedMicro != null }, list.size), style = MaterialTheme.typography.titleSmall)
                     }
@@ -144,6 +153,16 @@ fun CountScreen(sessionId: String) {
         }
     }
 
+    if (finding) ItemChooser({ finding = false }) { finding = false; found = it.id }
+    found?.let { itemId ->
+        FoundStockDialog(sessionId, itemId, session?.locationId.orEmpty(), { found = null }) { receiptId ->
+            found = null
+            scope.launch {
+                if (saving.withLock { graph.counts.addFound(sessionId, receiptId) }) { only = listOf(receiptId); info = "type" }
+                version++
+            }
+        }
+    }
     if (discarding) {
         ConfirmDialog(stringResource(R.string.count_discard), false, {
             discarding = false
@@ -169,6 +188,38 @@ fun CountScreen(sessionId: String) {
             Text(stringResource(R.string.count_approve_text, differing))
         }
     }
+}
+
+/** Which delivery the found stock belongs to. Stock that is recorded elsewhere may only have been moved. */
+@Composable
+private fun FoundStockDialog(sessionId: String, itemId: String, locationId: String, onClose: () -> Unit, onPick: (String) -> Unit) {
+    val graph = LocalGraph.current
+    val nav = LocalNav.current
+    val data by produceState<Pair<List<Receipt>, List<StockRow>>?>(null, itemId) {
+        value = graph.db.counts().addable(sessionId, itemId) to graph.db.stock().stock(itemId)
+    }
+    val (receipts, rows) = data ?: return
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.count_found_title)) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                items(receipts, key = { it.id }) { r ->
+                    val held = rows.filter { it.balance.receiptId == r.id && it.balance.locationId != locationId }.map { it.locationName }.distinct()
+                    LinkRow(listOf(showDate(r.receivedDate), r.batch, r.expiryDate?.let { stringResource(R.string.exp_on, showDate(it)) }.orEmpty())
+                        .filter { it.isNotEmpty() }.joinToString(" · "), Modifier.testTag("found_${r.id}")) { onPick(r.id) }
+                    if (held.isNotEmpty()) {
+                        Text(stringResource(R.string.count_found_elsewhere, held.joinToString()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                item {
+                    Text(stringResource(R.string.count_found_new), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
+                    TextButton({ onClose(); nav.navigate("receive?item=$itemId&location=$locationId") }) { Text(stringResource(R.string.receive)) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 private val CountRow.key get() = "${line.receiptId}/${line.packetKey}/${line.status}"

@@ -2,7 +2,7 @@
 
 Based on section 09 of `MASTER_PROMPT.txt`. The code was read at commit `c777ae3`. If later commits change a listed file, check that row again.
 
-**Test totals:** 133 tests, 0 failures, 0 errors; lint 0 errors, 51 warnings, 3 hints (after the final review fixes)
+**Test totals:** 140 tests, 0 failures, 0 errors; lint 0 errors, 51 warnings, 3 hints (after box sizes, return details and found stock were added)
 
 ## How to read the status
 
@@ -91,6 +91,8 @@ The label and report files made by the tests are also checked by `tools/decode_c
 | A direct issue of quarantined or damaged stock is refused | `StockTest.heldStockIsNeverIssuedEvenWhenAskedForDirectly` | Automated test |
 | The form shows every batch and place that will be used | `SimpleTest.issueShowsWhatIsTakenAndKeepsTheRestBehindMoreDetails` | Automated test |
 | Return limit; returned stock is held until release | `StockTest.returnsAreLimitedAndQuarantined` | Automated test |
+| Boxes convert exactly; old entries keep their size | `StockTest.boxesConvertExactlyAndOldEntriesKeepTheirSize`, `PortTest.importReadsTheBoxSize` | Automated test |
+| Found stock in a count; reason and person on a return | `StockTest.foundStockIsAddedToACountAndToTheLedger`, `aReturnKeepsWhoAndWhy`. The dialogs themselves are not tested | Automated test |
 | Uncounted is not zero; stock moved during a count | `StockTest.countKeepsUncountedApartFromZeroAndRechecks`, `countSeesStockThatArrivedOrChangedStatusAfterItBegan`, `typingIntoAnOldCountLineNeverRestoresItsOldExpectedQuantity`; `UiTest.unreadableCountIsNotCounted` | Automated test |
 | App stopped in the middle of a stock entry | One database transaction: `stock/StockService.kt`, `post` | Code only, not tested |
 
@@ -123,7 +125,7 @@ The label and report files made by the tests are also checked by `tools/decode_c
 | Interrupted restore | `PortTest.interruptedRestoreAlwaysEndsInOneCompleteState`, `rollbackKeepsEntriesStillInTheWriteAheadLog`, `interruptedRepairIsFinishedAtTheNextStart` | Automated test |
 | Every balance matches the ledger | `Reconciler.mismatches`, checked in most `StockTest` cases and in `PortTest` | Automated test |
 | App restarts after a restore | `ui/settings/DataScreens.kt`, `restart` | Needs a real phone/printer |
-| Upgrade from an older database | None exists: the database is at version 1 | Code only, not tested |
+| Upgrade from an older database or backup | `PortTest.anUpgradeFromVersionOneKeepsAllData`, `aBackupFromVersionOneCanBeRestored` | Automated test |
 | Wrong backup password | Left out by the user's decision | Not applicable |
 
 ### I. Screens and conditions
@@ -168,61 +170,59 @@ Found by reading the code. "High" means that a user could be misled or lose work
 | # | Requirement | What the code does |
 |---|---|---|
 | 1 | Device, camera and printer checks (09) | None done. No `androidTest` code exists |
-| 2 | Room migration tests and upgrade test (09 H) | None. There is one schema version and no migration code yet |
-| 3 | Release signing (10) | Ready in the build, but there is no owner key yet, so only a debug APK can be supplied |
-| 4 | Hindi everywhere (03) | A native reader has not reviewed the Hindi. The Excel "Info" sheet name and the import template stay English. The first location, "Unassigned", keeps the language used when the app was first opened |
+| 2 | Release signing (10) | Ready in the build, but there is no owner key yet, so only a debug APK can be supplied |
+| 3 | Hindi everywhere (03) | A native reader has not reviewed the Hindi. The Excel "Info" sheet name and the import template stay English. The first location, "Unassigned", keeps the language used when the app was first opened |
 
 ### Stock and records
 
 | # | Requirement | What the code does |
 |---|---|---|
-| 5 | Warn on likely duplicates (04) | Names that differ only in case, spaces or punctuation give a warning. Other spellings or word order do not: "Basmati Rice" and "Rice Basmati" |
-| 6 | Convert confirmed packs; boxes (04) | Only the unit Packet has a pack size. Box and user-made units cannot be converted, so an item in kg cannot be received in boxes |
-| 7 | Flag conflicting batch metadata for review (04) | A warning appears while receiving, editing batch details and importing. The conflict is not stored or listed for later |
-| 8 | Recipient and issuer (04) | One name field, shown only for Issue. There is no issuer. The return form has no reference, reason or person, uses only the base unit and always returns to the original location |
-| 9 | Audit metadata changes (04) | Changes to items, receipts and locations are stored in `audit_log`, but no screen shows them |
-| 10 | Archive used records (04) | Items only. Locations have an archive field, but no screen uses it. Units cannot be edited, archived or removed |
-| 11 | Count mode (04) | A count lists only stock already recorded at the location. Stock found there but not recorded must be entered as a receipt or transfer |
+| 4 | Warn on likely duplicates (04) | Names that differ only in case, spaces or punctuation give a warning. Other spellings or word order do not: "Basmati Rice" and "Rice Basmati" |
+| 5 | Convert confirmed packs; boxes (04) | Packets and boxes have a size for each item. User-made units cannot be converted. Stock received in boxes is loose stock: single boxes and packets inside them are not tracked |
+| 6 | Flag conflicting batch metadata for review (04) | A warning appears while receiving, editing batch details and importing. The conflict is not stored or listed for later |
+| 7 | Recipient and issuer (04) | One name field, for issues and returns. There is no issuer. The return form uses only the base unit and always returns to the original location |
+| 8 | Audit metadata changes (04) | Changes to items, receipts and locations are stored in `audit_log`, but no screen shows them |
+| 9 | Archive used records (04) | Items only. Locations have an archive field, but no screen uses it. Units cannot be edited, archived or removed |
 
 ### QR and scanning
 
 | # | Requirement | What the code does |
 |---|---|---|
-| 12 | Reviewed import from another phone's label (06) | For an existing item, Receive is filled with the batch and dates. A new item gets only the name and unit. Supplier, location and custom fields must always be typed again |
-| 13 | Show quantity scope explicitly (05) | Scope ("For") is always in the code and can be printed, but its Print tick is off at first |
-| 14 | Choose font and layout (05) | Text size only. There is no font choice, and text beside or below the code is decided by the label shape. Fields cannot be reordered |
-| 15 | Field / Printed / Current table (06) | Changed fields are always stacked, never a table on wide screens. Unchanged fields are not in the comparison |
-| 16 | Location split into store, room, rack, shelf and bin (06) | One line of text |
-| 17 | Collapsible optional sections; Edit details (06) | Only the label ID is behind "More details". There is no Edit button, only "Open item" |
-| 18 | Bulk labels for batches (05) | Bulk works for up to 200 items, for all deliveries of one item and for all packets of one item. There is no bulk choice of batches |
+| 10 | Reviewed import from another phone's label (06) | For an existing item, Receive is filled with the batch and dates. A new item gets only the name and unit. Supplier, location and custom fields must always be typed again |
+| 11 | Show quantity scope explicitly (05) | Scope ("For") is always in the code and can be printed, but its Print tick is off at first |
+| 12 | Choose font and layout (05) | Text size only. There is no font choice, and text beside or below the code is decided by the label shape. Fields cannot be reordered |
+| 13 | Field / Printed / Current table (06) | Changed fields are always stacked, never a table on wide screens. Unchanged fields are not in the comparison |
+| 14 | Location split into store, room, rack, shelf and bin (06) | One line of text |
+| 15 | Collapsible optional sections; Edit details (06) | Only the label ID is behind "More details". There is no Edit button, only "Open item" |
+| 16 | Bulk labels for batches (05) | Bulk works for up to 200 items, for all deliveries of one item and for all packets of one item. There is no bulk choice of batches |
 
 ### Printing, reports and import
 
 | # | Requirement | What the code does |
 |---|---|---|
-| 19 | Preview actual size and page count (07) | One label is shown, scaled to the screen. There is a page count, but no page picture and no actual-size view. In a bulk job only the first label is shown; the others are checked and named if they fail |
-| 20 | Retry (07) | There is a test label button, but no retry button. The app shows a message and the user prints again. The test label button uses Android printing, not Bluetooth |
-| 21 | Thermal and label sheet presets (07) | Two roll sizes and four other label sizes. There are no named sheet products. The TSPL gap is always 2 mm |
-| 22 | Validation preview for import (07) | Shows counts, row errors and rows with other batch dates, not the rows to be added |
-| 23 | Import coverage (07) | No custom fields, decimal places or photos. Existing items are not updated. Sheet names and headers are English |
-| 24 | Stream large exports (07, 08) | The writers stream, but `Reports.build` first loads all rows into memory |
-| 25 | Backup includes settings (07) | Theme, reminders, printer and label layout are included. The app language is stored by Android and is not |
+| 17 | Preview actual size and page count (07) | One label is shown, scaled to the screen. There is a page count, but no page picture and no actual-size view. In a bulk job only the first label is shown; the others are checked and named if they fail |
+| 18 | Retry (07) | There is a test label button, but no retry button. The app shows a message and the user prints again. The test label button uses Android printing, not Bluetooth |
+| 19 | Thermal and label sheet presets (07) | Two roll sizes and four other label sizes. There are no named sheet products. The TSPL gap is always 2 mm |
+| 20 | Validation preview for import (07) | Shows counts, row errors and rows with other batch dates, not the rows to be added |
+| 21 | Import coverage (07) | No custom fields, decimal places or photos. Existing items are not updated. Sheet names and headers are English |
+| 22 | Stream large exports (07, 08) | The writers stream, but `Reports.build` first loads all rows into memory |
+| 23 | Backup includes settings (07) | Theme, reminders, printer and label layout are included. The app language is stored by Android and is not |
 
 ### Reminders, performance and access
 
 | # | Requirement | What the code does |
 |---|---|---|
-| 26 | Recalculate alerts after transactions, date changes and restore (08) | Checked by a daily job, by "Check now" and when the app opens. Not checked at once after a stock entry or a date change. Off until the user turns it on |
-| 27 | In-app alerts when notifications are denied (08) | Home cards show low, expiring and expired stock. There is no separate alert list. The Home window is always 30 days |
-| 28 | Page long lists (08) | Inventory and history are paged. Count lines, bulk item choice, locations and an item's batches load completely. Home loads all item totals |
-| 29 | Measure on available hardware (08) | `BenchmarkTest.largeRegisterStaysUsable` uses 10,000 items and 50,000 movements on a computer, not a phone. Memory is not measured |
-| 30 | Photo thumbnails (08) | Photos are stored at up to 1024 pixels. No smaller copy is made, and small pictures decode the full file |
-| 31 | TalkBack (03) | Tick boxes are joined to their words and the label preview has a description, but nobody has used the app with TalkBack |
-| 32 | Expand items inside Inventory (03) | Batches, places and packets are on the item page, not in the list |
+| 24 | Recalculate alerts after transactions, date changes and restore (08) | Checked by a daily job, by "Check now" and when the app opens. Not checked at once after a stock entry or a date change. Off until the user turns it on |
+| 25 | In-app alerts when notifications are denied (08) | Home cards show low, expiring and expired stock. There is no separate alert list. The Home window is always 30 days |
+| 26 | Page long lists (08) | Inventory and history are paged. Count lines, bulk item choice, locations and an item's batches load completely. Home loads all item totals |
+| 27 | Measure on available hardware (08) | `BenchmarkTest.largeRegisterStaysUsable` uses 10,000 items and 50,000 movements on a computer, not a phone. Memory is not measured |
+| 28 | Photo thumbnails (08) | Photos are stored at up to 1024 pixels. No smaller copy is made, and small pictures decode the full file |
+| 29 | TalkBack (03) | Tick boxes are joined to their words and the label preview has a description, but nobody has used the app with TalkBack |
+| 30 | Expand items inside Inventory (03) | Batches, places and packets are on the item page, not in the list |
 
 ### Delivery and structure
 
 | # | Requirement | What the code does |
 |---|---|---|
-| 33 | Dependency licences (10) | Groups and links are listed. There are no versions, no full Apache text and no separate list of indirect libraries |
-| 34 | ViewModels and a thin repository (01) | Two small view models. Most screens read the database directly |
+| 31 | Dependency licences (10) | Groups and links are listed. There are no versions, no full Apache text and no separate list of indirect libraries |
+| 32 | ViewModels and a thin repository (01) | Two small view models. Most screens read the database directly |

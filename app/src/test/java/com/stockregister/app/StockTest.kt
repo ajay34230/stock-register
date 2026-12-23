@@ -111,6 +111,60 @@ class StockTest {
         checkLedger()
     }
 
+    @Test fun aReturnKeepsWhoAndWhy() = runBlocking {
+        val item = f.item(); f.receive(item, "10", "kg")
+        val issueOp = f.id(); f.issue(item, "4", "kg", issueOp)
+        val op = f.id()
+        f.stock.returnIssued(op, ReturnRequest(f.db.stock().movements(issueOp).single().id, f.q("1"), "kg", UNASSIGNED_LOCATION_ID,
+            reference = "R-7", party = "Kitchen", reason = "Not needed"))
+        val row = f.db.stock().ledgerForOp(op).single()
+        assertEquals(listOf("R-7", "Kitchen", "Not needed"), listOf(row.opReference, row.party, row.reason))
+    }
+
+    @Test fun boxesConvertExactlyAndOldEntriesKeepTheirSize() = runBlocking {
+        suspend fun save(size: String?, id: String? = null) =
+            f.master.saveItem(ItemDraft("Soap", baseUnit = "Nos", boxMicro = size?.let(f::q)), id)
+        val item = (save("12") as MasterResult.Saved).id
+        assertTrue(f.receive(item, "3", "Box") is PostResult.Posted)
+        assertEquals(f.q("36"), f.total(item))
+        assertEquals("half a box cannot be received", StockError.TooPrecise, rejected(f.receive(item, "0.5", "Box")))
+        val op = f.id()
+        assertTrue(f.issue(item, "12", "Box", op) is PostResult.Posted)
+        assertEquals(f.q("24"), f.total(item))
+        save("10", item)
+        assertEquals("the entry keeps the size of its day", f.q("12"), f.db.stock().movements(op).single().factorMicro)
+        assertTrue(f.stock.reverse(f.id(), op, "mistake") is PostResult.Posted)
+        assertEquals(f.q("36"), f.total(item))
+        f.receive(item, "1", "Box")
+        assertEquals(f.q("46"), f.total(item))
+        save(null, item)
+        assertEquals(StockError.NoConversion, rejected(f.receive(item, "1", "Box")))
+        assertEquals(MasterResult.Failed(MasterError.BAD_VALUE), save("2.5"))
+        assertEquals(MasterResult.Failed(MasterError.BAD_VALUE), save("0"))
+        checkLedger()
+    }
+
+    @Test fun foundStockIsAddedToACountAndToTheLedger() = runBlocking {
+        val rack = f.location("Rack 1"); val item = f.item()
+        val receipt = (f.receive(item, "5", "kg", batch = "B1") as PostResult.Posted).receiptId!!
+        val undone = f.id()
+        val gone = (f.stock.receive(undone, ReceiveRequest(item, f.q("1"), "kg", UNASSIGNED_LOCATION_ID, "2026-12-22")) as PostResult.Posted).receiptId!!
+        f.stock.reverse(f.id(), undone, "mistake")
+        val counts = CountService(f.db, f.stock, f.clock)
+        val session = counts.start(rack)
+        assertEquals(listOf(receipt), f.db.counts().addable(session, item).map { it.id })
+        assertFalse("an undone delivery never came", counts.addFound(session, gone))
+        assertTrue(counts.addFound(session, receipt))
+        assertFalse("only once", counts.addFound(session, receipt))
+        val line = f.db.counts().lines(session).single()
+        assertEquals(0L, line.expectedMicro); assertNull(line.countedMicro)
+        assertTrue(counts.setCounted(line, f.q("2")))
+        assertEquals(CountResult.Posted(1), counts.approve(session, f.id(), "count"))
+        assertEquals(f.q("2"), f.total(item, rack)); assertEquals(f.q("7"), f.total(item))
+        assertFalse("the count is closed", counts.addFound(session, receipt))
+        checkLedger()
+    }
+
     @Test fun reversalCannotBreakLaterStock() = runBlocking {
         val item = f.item()
         val op = f.id()

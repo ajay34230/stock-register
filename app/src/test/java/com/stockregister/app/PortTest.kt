@@ -186,6 +186,79 @@ class PortTest {
         return out.toByteArray()
     }
 
+    /** A database exactly as version 1 made it, from the schema file kept in the repository, with 5 kg in stock. */
+    private fun versionOne(file: File) {
+        file.parentFile!!.mkdirs()
+        val schema = org.json.JSONObject(File("schemas/com.stockregister.app.data.AppDatabase/1.json").readText()).getJSONObject("database")
+        fun org.json.JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
+        android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            schema.getJSONArray("entities").objects().forEach { e ->
+                val table = e.getString("tableName")
+                db.execSQL(e.getString("createSql").replace("\${TABLE_NAME}", table))
+                e.optJSONArray("indices")?.objects().orEmpty().forEach { db.execSQL(it.getString("createSql").replace("\${TABLE_NAME}", table)) }
+            }
+            schema.getJSONArray("setupQueries").let { q -> (0 until q.length()).forEach { db.execSQL(q.getString(it)) } }
+            val place = com.stockregister.app.data.UNASSIGNED_LOCATION_ID
+            db.execSQL("INSERT INTO location VALUES ('$place', 'Unassigned', '', '', '', '', '', 0)")
+            db.execSQL("INSERT INTO unit VALUES ('u', 'kg', 'MASS', 1, 1), ('p', 'Packet', 'COUNT', 0, 1), ('b', 'Box', 'COUNT', 0, 1)")
+            db.execSQL("INSERT INTO item VALUES ('i', 'OLD-1', 'Old rice', '', 'kg', 3, 0, 2500000, NULL, 'note', '{}', 0, 1, 1)")
+            db.execSQL("INSERT INTO receipt VALUES ('r', 'i', '2026-01-01', '', '', 'B1', NULL, NULL, 5000000, 'kg', 1000000, 5000000, NULL, '{}', 1, 1)")
+            db.execSQL("INSERT INTO stock_op VALUES ('o', 'RECEIVE', 1, '2026-01-01', '', '', '', NULL, NULL)")
+            db.execSQL("INSERT INTO movement VALUES (1, 'm', 'o', 'i', 'r', NULL, 5000000, 5000000, 'kg', 1000000, NULL, NULL, '$place', 'AVAILABLE', NULL)")
+            db.execSQL("INSERT INTO balance VALUES ('r', '$place', '', 'AVAILABLE', 'i', 5000000)")
+            db.version = 1
+        }
+    }
+
+    private suspend fun checkUpgraded(live: Live) {
+        val item = live.db.items().byCode("OLD-1")!!
+        assertEquals("Old rice", item.name); assertEquals(f.q("2.5"), item.packMicro); assertNull(item.boxMicro)
+        assertEquals(f.q("5"), live.total())
+        assertEquals(0, Reconciler.mismatches(live.db))
+        assertEquals(AppDatabase.VERSION, live.db.openHelper.readableDatabase.version)
+        val more = StockService(live.db, f.clock).receive(UUID.randomUUID().toString(),
+            ReceiveRequest(item.id, f.q("1"), "kg", com.stockregister.app.data.UNASSIGNED_LOCATION_ID, "2026-12-22"))
+        assertTrue(more is PostResult.Posted)
+        live.db.close()
+    }
+
+    @Test fun anUpgradeFromVersionOneKeepsAllData() = runBlocking {
+        versionOne(f.context.getDatabasePath(name))
+        checkUpgraded(open())
+    }
+
+    @Test fun aBackupFromVersionOneCanBeRestored() = runBlocking {
+        val (live, file, _) = setUpBackup()
+        val old = File(f.context.cacheDir, "old.db").also { it.delete(); versionOne(it) }.readBytes()
+        fun sha(b: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+        var newer = ""
+        rewrite(file) { n, d -> if (n == "stock.db") newer = sha(d); n to d }
+        val oldFile = rewrite(file) { n, d ->
+            when (n) {
+                "stock.db" -> n to old
+                "manifest.json" -> n to d.decodeToString().replace(newer, sha(old)).replace("\"schema\":${AppDatabase.VERSION}", "\"schema\":1").toByteArray()
+                else -> n to d
+            }
+        }
+        val backup = Backup(f.context, name)
+        assertEquals(1, backup.stage(oldFile.inputStream()).items)
+        assertTrue(backup.apply(live.db))
+        checkUpgraded(open())
+    }
+
+    @Test fun importReadsTheBoxSize() = runBlocking {
+        val sheets = mapOf(
+            Importer.ITEMS to listOf(listOf("Name", "Unit", "Box size"), listOf("Soap", "Nos", "12")),
+            Importer.STOCK to listOf(listOf("Item name", "Quantity", "Unit"), listOf("Soap", "3", "Box")),
+        )
+        val plan = importer.plan(sheets, Importer.autoMapping(sheets), "box")
+        assertEquals(emptyList<RowError>(), plan.errors)
+        assertTrue(importer.execute(plan))
+        assertEquals(f.q("36"), f.total(f.db.items().byName("Soap").single().id))
+        val bad = sheets + (Importer.ITEMS to listOf(listOf("Name", "Unit", "Box size"), listOf("Soap 2", "Nos", "-1")))
+        assertEquals(RowProblem.BAD_NUMBER, importer.plan(bad, Importer.autoMapping(bad), "bad").errors.first().problem)
+    }
+
     @Test fun damagedOrHostileBackupsLeaveDataAlone() = runBlocking {
         val (live, file, _) = setUpBackup()
         val backup = Backup(f.context, name)
@@ -196,7 +269,7 @@ class PortTest {
         assertEquals(BadBackup.Reason.DAMAGED, reason(rewrite(file) { n, d -> if (n == "stock.db") n to d.copyOf(d.size - 100) else n to d }))
         assertEquals(BadBackup.Reason.NOT_A_BACKUP, reason(rewrite(file) { n, d -> (if (n.startsWith("photos")) "../../evil" else n) to d }))
         assertEquals(BadBackup.Reason.NEWER_VERSION,
-            reason(rewrite(file) { n, d -> n to if (n == "manifest.json") String(d).replace("\"schema\":1", "\"schema\":99").toByteArray() else d }))
+            reason(rewrite(file) { n, d -> n to if (n == "manifest.json") String(d).replace("\"schema\":${AppDatabase.VERSION}", "\"schema\":99").toByteArray() else d }))
         assertTrue(runCatching { reason(file.copyOf(file.size / 2)) }.getOrNull() != null)
         assertEquals(f.q("8"), live.total())
         live.db.close()

@@ -104,6 +104,9 @@ fun OpScreen(opId: String) {
     var returning by rememberSaveable { mutableStateOf<String?>(null) }
     var reason by rememberSaveable { mutableStateOf("") }
     var quantity by rememberSaveable { mutableStateOf("") }
+    var returnedBy by rememberSaveable { mutableStateOf("") }
+    var returnReason by rememberSaveable { mutableStateOf("") }
+    var returnReference by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<StockError?>(null) }
     var failed by remember { mutableStateOf(false) }
     val reverseOp = rememberSaveable { UUID.randomUUID().toString() }
@@ -134,7 +137,11 @@ fun OpScreen(opId: String) {
             KeyValue(stringResource(R.string.field_received).takeIf { first.type == OpType.RECEIVE } ?: stringResource(R.string.col_date), showDate(first.localDate))
             if (first.opReference.isNotEmpty()) KeyValue(stringResource(R.string.field_reference), first.opReference)
             if (first.party.isNotEmpty()) {
-                KeyValue(stringResource(if (first.type == OpType.RECEIVE) R.string.field_supplier else R.string.field_recipient), first.party)
+                KeyValue(stringResource(when (first.type) {
+                    OpType.RECEIVE -> R.string.field_supplier
+                    OpType.RETURN -> R.string.returned_by
+                    else -> R.string.field_recipient
+                }), first.party)
             }
             if (first.reason.isNotEmpty()) KeyValue(stringResource(R.string.field_reason), first.reason)
             if (first.reversed) Text(stringResource(R.string.reversed_tag), color = MaterialTheme.colorScheme.error)
@@ -146,7 +153,7 @@ fun OpScreen(opId: String) {
                 if (row.batch.isNotEmpty()) KeyValue(stringResource(R.string.field_batch), row.batch)
                 row.packetSerial?.let { KeyValue(stringResource(R.string.field_packet), it) }
                 if (row.type == OpType.ISSUE && !row.reversed) {
-                    OutlinedButton({ returning = row.movement.id; quantity = ""; error = null; failed = false }) { Text(stringResource(R.string.return_stock)) }
+                    OutlinedButton({ returning = row.movement.id; quantity = ""; returnedBy = first.party; returnReason = ""; returnReference = ""; error = null; failed = false }) { Text(stringResource(R.string.return_stock)) }
                 }
             }
         }
@@ -180,11 +187,15 @@ fun OpScreen(opId: String) {
             failed = false
             if (value == null || value <= 0) error = StockError.InvalidQuantity else {
                 // Returns are entered in the base unit and held for inspection.
-                val request = ReturnRequest(movementId, value, row.baseUnit, row.movement.fromLocationId ?: UNASSIGNED_LOCATION_ID)
+                val request = ReturnRequest(movementId, value, row.baseUnit, row.movement.fromLocationId ?: UNASSIGNED_LOCATION_ID,
+                    reference = returnReference, party = returnedBy, reason = returnReason)
                 submit.submit({ graph.stock.returnIssued(returnOp, request) }, { failed = true }) { handle(it, savedText) }
             }
         }, { returning = null }) {
             Field(quantity, { quantity = it }, "${stringResource(R.string.return_qty)} (${row.baseUnit})", number = true)
+            Field(returnReason, { returnReason = it }, stringResource(R.string.field_reason))
+            Field(returnedBy, { returnedBy = it }, stringResource(R.string.returned_by))
+            Field(returnReference, { returnReference = it }, stringResource(R.string.field_reference))
             listOfNotNull(row.fromName, row.batch.ifEmpty { null }, row.packetSerial).forEach { Text(it) }
             Text(stringResource(R.string.return_held))
             Problem()

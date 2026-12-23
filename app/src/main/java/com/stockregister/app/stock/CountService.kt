@@ -54,6 +54,16 @@ class CountService(private val db: AppDatabase, private val stock: StockService,
         if (here.isEmpty()) Scan.NotHere else Scan.EnterQuantity(here)
     }
 
+    /** Lists a delivery that the register does not have at this place, so that what was found can be counted. */
+    suspend fun addFound(sessionId: String, receiptId: String): Boolean = db.withTransaction {
+        val session = counts.session(sessionId)?.takeIf { it.state == CountState.DRAFT } ?: return@withTransaction false
+        val receipt = db.stock().receipt(receiptId) ?: return@withTransaction false
+        if (counts.addable(sessionId, receipt.itemId).none { it.id == receiptId }) return@withTransaction false
+        val now = db.stock().balance(receiptId, session.locationId, "", StockStatus.AVAILABLE)?.qtyMicro ?: 0L
+        counts.putLine(CountLine(sessionId, receiptId, "", StockStatus.AVAILABLE, now))
+        true
+    }
+
     /**
      * [countedMicro] null returns the line to "not counted". Only the counted value is written: [line] may be
      * older than the stored expected quantity. Returns false, changing nothing, for a closed count or a bad value.

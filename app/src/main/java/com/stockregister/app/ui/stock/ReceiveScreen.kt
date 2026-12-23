@@ -33,9 +33,9 @@ import com.stockregister.app.ui.inventory.writeCustom
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-/** Units that can be entered for an item: its own, compatible ones and packets when a pack size is set. */
+/** Units that can be entered for an item: its own, compatible ones, and packets or boxes when their size is set. */
 fun unitsFor(item: Item, all: List<String>): List<String> =
-    all.filter { Units.factorMicro(it, item.baseUnit, item.packMicro) != null }
+    all.filter { Units.factorMicro(it, item.baseUnit, item.packMicro, item.boxMicro) != null }
 
 @Composable
 fun ItemChooser(onDismiss: () -> Unit, onPick: (Item) -> Unit) {
@@ -117,7 +117,7 @@ private val hiddenFieldErrors = setOf(StockError.PacketMismatch, StockError.Dupl
 
 /** The seeds come from another phone's label; the user still enters the quantity and confirms. */
 @Composable
-fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String = "", seedExpiry: String = "") {
+fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String = "", seedExpiry: String = "", seedLocation: String = "") {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val submit: SubmitViewModel = viewModel()
@@ -130,7 +130,7 @@ fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String 
     var quantity by rememberSaveable { mutableStateOf("") }
     var unit by rememberSaveable { mutableStateOf("") }
     var received by rememberSaveable { mutableStateOf(graph.today()) }
-    var location by rememberSaveable { mutableStateOf(UNASSIGNED_LOCATION_ID) }
+    var location by rememberSaveable { mutableStateOf(seedLocation.ifEmpty { UNASSIGNED_LOCATION_ID }) }
     var expiry by rememberSaveable { mutableStateOf(seedExpiry) }
     var more by rememberSaveable { mutableStateOf(seedBatch.isNotEmpty() || seedMfg.isNotEmpty()) }
     var supplier by rememberSaveable { mutableStateOf("") }
@@ -149,12 +149,12 @@ fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String 
 
     LaunchedEffect(itemId) {
         item = itemId?.let { graph.db.items().get(it) }
-        item?.let { if (unit.isEmpty() || Units.factorMicro(unit, it.baseUnit, it.packMicro) == null) unit = it.baseUnit }
+        item?.let { if (unit.isEmpty() || Units.factorMicro(unit, it.baseUnit, it.packMicro, it.boxMicro) == null) unit = it.baseUnit }
     }
     val current = item
     val entered = Qty.parse(quantity)
     val base = if (current != null && entered != null) {
-        Units.factorMicro(unit, current.baseUnit, current.packMicro)?.let { Qty.convert(entered, it) }
+        Units.factorMicro(unit, current.baseUnit, current.packMicro, current.boxMicro)?.let { Qty.convert(entered, it) }
     } else null
     val expired = expiry.isNotEmpty() && isExpired(expiry, graph.clock.today())
     val conflict by produceState(false, itemId, batch, mfg, expiry) {

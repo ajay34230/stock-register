@@ -26,6 +26,8 @@ data class Item(
     val precision: Int,
     val minMicro: Long = 0,
     val packMicro: Long? = null,
+    /** Base units in one box. Only converts what is typed; stock received in boxes is loose stock. */
+    val boxMicro: Long? = null,
     val photo: String? = null,
     val notes: String = "",
     val customJson: String = "{}",

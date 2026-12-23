@@ -158,10 +158,11 @@ fun ItemScreen(itemId: String) {
             }
         }
         val custom = readCustom(item.customJson)
-        if (item.category.isNotEmpty() || item.notes.isNotEmpty() || custom.isNotEmpty() || item.packMicro != null) {
+        if (item.category.isNotEmpty() || item.notes.isNotEmpty() || custom.isNotEmpty() || item.packMicro != null || item.boxMicro != null) {
             SectionCard(stringResource(R.string.tbl_details)) {
                 if (item.category.isNotEmpty()) KeyValue(stringResource(R.string.field_category), item.category)
                 item.packMicro?.let { KeyValue(stringResource(R.string.field_pack), "${Qty.format(it)} ${item.baseUnit}") }
+                item.boxMicro?.let { KeyValue(stringResource(R.string.field_box), "${Qty.format(it)} ${item.baseUnit}") }
                 custom.forEach { (k, v) -> KeyValue(k, v) }
                 if (item.notes.isNotEmpty()) KeyValue(stringResource(R.string.field_notes), item.notes)
             }

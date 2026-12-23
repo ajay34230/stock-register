@@ -18,6 +18,7 @@ data class ItemDraft(
     val precision: Int? = null,
     val minMicro: Long = 0,
     val packMicro: Long? = null,
+    val boxMicro: Long? = null,
     val photo: String? = null,
     val notes: String = "",
     val customJson: String = "{}",
@@ -41,11 +42,12 @@ class MasterRepository(private val db: AppDatabase, private val clock: AppClock 
 
     fun autoCode(number: Long) = "INV-" + number.toString().padStart(6, '0')
 
-    /** Decimal places for an item. A pack finer than the default raises it, so one packet can always be moved. */
-    fun precisionFor(unit: UnitEntity, chosen: Int?, packMicro: Long?): Int {
+    /** Decimal places for an item. A packet or box size finer than the default raises it, so one can always be moved. */
+    fun precisionFor(unit: UnitEntity, chosen: Int?, packMicro: Long?, boxMicro: Long? = null): Int {
         val base = chosen ?: Units.defaultPrecision(Dimension.valueOf(unit.dimension), unit.allowsDecimal)
-        if (packMicro == null || !unit.allowsDecimal) return base
-        return (base..Qty.SCALE).firstOrNull { Qty.fitsPrecision(packMicro, it) } ?: base
+        val sizes = listOfNotNull(packMicro, boxMicro)
+        if (sizes.isEmpty() || !unit.allowsDecimal) return base
+        return (base..Qty.SCALE).firstOrNull { places -> sizes.all { Qty.fitsPrecision(it, places) } } ?: base
     }
 
     /** Creates an item, or edits [id]. Similar names are allowed; the form warns using ItemDao.byName. */
@@ -54,9 +56,9 @@ class MasterRepository(private val db: AppDatabase, private val clock: AppClock 
         if (name.isEmpty()) return@withTransaction fail(MasterError.NAME_REQUIRED)
         val old = id?.let { db.items().get(it) ?: return@withTransaction fail(MasterError.NOT_FOUND) }
         val unit = db.master().unit(draft.baseUnit) ?: return@withTransaction fail(MasterError.UNKNOWN_UNIT)
-        val precision = precisionFor(unit, draft.precision, draft.packMicro)
-        if (precision !in 0..Qty.SCALE || draft.minMicro < 0 || (draft.packMicro ?: 1) <= 0) return@withTransaction fail(MasterError.BAD_VALUE)
-        if (draft.packMicro != null && !Qty.fitsPrecision(draft.packMicro, precision)) return@withTransaction fail(MasterError.BAD_VALUE)
+        val precision = precisionFor(unit, draft.precision, draft.packMicro, draft.boxMicro)
+        if (precision !in 0..Qty.SCALE || draft.minMicro < 0) return@withTransaction fail(MasterError.BAD_VALUE)
+        if (listOfNotNull(draft.packMicro, draft.boxMicro).any { it <= 0 || !Qty.fitsPrecision(it, precision) }) return@withTransaction fail(MasterError.BAD_VALUE)
         val used = old != null && db.stock().movementCount(old.id) > 0
         if (used && (old!!.baseUnit != unit.code || precision < old.precision)) return@withTransaction fail(MasterError.UNIT_LOCKED)
         val code = draft.code.trim().ifEmpty { old?.code ?: nextCode() }
@@ -66,7 +68,7 @@ class MasterRepository(private val db: AppDatabase, private val clock: AppClock 
         val now = clock.now()
         val item = Item(
             id = old?.id ?: UUID.randomUUID().toString(), code = code, name = name, category = draft.category.trim(),
-            baseUnit = unit.code, precision = precision, minMicro = draft.minMicro, packMicro = draft.packMicro,
+            baseUnit = unit.code, precision = precision, minMicro = draft.minMicro, packMicro = draft.packMicro, boxMicro = draft.boxMicro,
             photo = draft.photo, notes = draft.notes.trim(), customJson = draft.customJson,
             archived = old?.archived ?: false, createdAt = old?.createdAt ?: now, updatedAt = now,
         )
@@ -77,6 +79,7 @@ class MasterRepository(private val db: AppDatabase, private val clock: AppClock 
             audit("item", item.id, "category", old.category, item.category)
             audit("item", item.id, "minimum", Qty.format(old.minMicro), Qty.format(item.minMicro))
             audit("item", item.id, "packSize", old.packMicro?.let(Qty::format).orEmpty(), item.packMicro?.let(Qty::format).orEmpty())
+            audit("item", item.id, "boxSize", old.boxMicro?.let(Qty::format).orEmpty(), item.boxMicro?.let(Qty::format).orEmpty())
             audit("item", item.id, "notes", old.notes, item.notes)
             audit("item", item.id, "precision", old.precision.toString(), item.precision.toString())
             audit("item", item.id, "photo", old.photo.orEmpty(), item.photo.orEmpty())

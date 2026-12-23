@@ -157,11 +157,12 @@ fun AppRoot(graph: AppGraph, onNavReady: (NavHostController) -> Unit = {}) {
                 composable("targets/{id}") { TargetScreen(it.arguments!!.getString("id")!!) }
                 composable("editor/{route}") { LabelEditor(it.arguments!!.getString("route")!!) }
                 composable(
-                    "receive?item={item}&batch={batch}&mfg={mfg}&expiry={expiry}",
-                    listOf("item", "batch", "mfg", "expiry").map { name -> navArgument(name) { nullable = true } },
+                    "receive?item={item}&batch={batch}&mfg={mfg}&expiry={expiry}&location={location}",
+                    listOf("item", "batch", "mfg", "expiry", "location").map { name -> navArgument(name) { nullable = true } },
                 ) {
                     val a = it.arguments
-                    ReceiveScreen(a?.getString("item"), a?.getString("batch").orEmpty(), a?.getString("mfg").orEmpty(), a?.getString("expiry").orEmpty())
+                    ReceiveScreen(a?.getString("item"), a?.getString("batch").orEmpty(), a?.getString("mfg").orEmpty(), a?.getString("expiry").orEmpty(),
+                        a?.getString("location").orEmpty())
                 }
                 composable("move/{type}/{id}?scope={scope}", listOf(navArgument("scope") { defaultValue = "" })) {
                     MoveScreen(OpType.valueOf(it.arguments!!.getString("type")!!), it.arguments!!.getString("id")!!, it.arguments?.getString("scope").orEmpty())

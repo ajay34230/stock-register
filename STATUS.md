@@ -2,7 +2,7 @@
 
 **XV Inventory 1.0.0.** Planning and development are finished, and the fixes from the audit are merged.
 
-**Last checks**: 133 tests, 0 failures, 0 errors; lint 0 errors, 51 warnings, 3 hints. All tests run on a computer. **The app has not been checked on a phone, with a camera or with a printer.**
+**Last checks**: 140 tests, 0 failures, 0 errors; lint 0 errors, 51 warnings, 3 hints. All tests run on a computer. **The app has not been checked on a phone, with a camera or with a printer.**
 
 ## What remains
 

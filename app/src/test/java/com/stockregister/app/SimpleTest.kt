@@ -111,6 +111,13 @@ class SimpleTest {
         rule.onNodeWithTag("confirm_source").assertDoesNotExist()
     }
 
+    @Test fun foundStockCanBeAddedEvenWhenTheListIsEmpty() {
+        val session = kotlinx.coroutines.runBlocking { com.stockregister.app.stock.CountService(f.db, f.stock, f.clock).start(f.location("Rack 1")) }
+        start(); go("count/$session"); await("add_found")
+        rule.onNodeWithTag("add_found").assertIsEnabled()
+        shot("22-count-found")
+    }
+
     @Test fun customFieldsThatWouldBeLostAreRefused() {
         assertTrue(customValid(listOf("Colour", "Red", "", "", "Size", "")))
         assertFalse(customValid(listOf("", "Red")))

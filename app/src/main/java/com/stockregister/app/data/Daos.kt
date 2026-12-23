@@ -215,5 +215,14 @@ interface CountDao {
         WHERE c.sessionId = :sessionId ORDER BY i.name COLLATE NOCASE, r.batch, r.receivedDate, c.receiptId, p.serial, c.status
     """)
     suspend fun rows(sessionId: String): List<CountRow>
+    /** Deliveries of an item that can be added to a count: not undone, not in tracked packets and not listed yet. */
+    @Query("""
+        SELECT r.* FROM receipt r WHERE r.itemId = :itemId
+        AND NOT EXISTS(SELECT 1 FROM packet p WHERE p.receiptId = r.id)
+        AND NOT EXISTS(SELECT 1 FROM movement m JOIN stock_op o ON o.id = m.opId AND o.type = 'RECEIVE' JOIN stock_op x ON x.reversesOpId = o.id WHERE m.receiptId = r.id)
+        AND NOT EXISTS(SELECT 1 FROM count_line c WHERE c.sessionId = :sessionId AND c.receiptId = r.id AND c.packetKey = '' AND c.status = 'AVAILABLE')
+        ORDER BY r.receivedDate DESC, r.createdAt DESC LIMIT 50
+    """)
+    suspend fun addable(sessionId: String, itemId: String): List<Receipt>
     @Query("SELECT * FROM count_line WHERE sessionId = :sessionId") suspend fun lines(sessionId: String): List<CountLine>
 }

@@ -57,7 +57,7 @@ git check-ignore keystore.properties
 
 For every new release, raise `versionCode` by at least 1 and change `versionName` in `app/build.gradle.kts`. They are now `1` and `1.0.0`. Android refuses to install a lower `versionCode` over a higher one.
 
-If the database changed since the last release, raise its version and add a migration. The app has no migration yet because the database is still at version 1. It never erases data to upgrade: without a migration, it fails to open instead.
+If the database changed since the last release, raise its version and add a migration. Version 2 added the box size; `AppDatabase.MIGRATIONS` upgrades version 1 databases and backups. It never erases data to upgrade: without a migration, it fails to open instead.
 
 ## 5. Test and build
 

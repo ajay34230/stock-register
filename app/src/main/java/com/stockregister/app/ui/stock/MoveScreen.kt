@@ -81,7 +81,7 @@ fun defaultDestination(all: List<String>, from: Set<String>): String = (all - fr
 fun planFor(rows: List<StockRow>, item: Item, unit: String, entered: Long): List<Portion>? {
     if (entered <= 0) return null
     if (unit == Units.PACKET && item.baseUnit != Units.PACKET) return Allocation.splitPackets(rows, entered)
-    val factor = Units.factorMicro(unit, item.baseUnit, item.packMicro) ?: return null
+    val factor = Units.factorMicro(unit, item.baseUnit, item.packMicro, item.boxMicro) ?: return null
     val base = Qty.convert(entered, factor) ?: return null
     return Allocation.split(rows, base)
 }

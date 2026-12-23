@@ -57,7 +57,7 @@ UUID TEXT primary keys. Calendar dates are ISO `yyyy-MM-dd` TEXT; instants are e
 
 | Table | Columns (beyond `id`) |
 |---|---|
-| item | code UNIQUE NOCASE, name, category, baseUnit, precision, minMicro, packMicro?, photo?, notes, customJson, archived, createdAt, updatedAt |
+| item | code UNIQUE NOCASE, name, category, baseUnit, precision, minMicro, packMicro?, boxMicro?, photo?, notes, customJson, archived, createdAt, updatedAt |
 | location | name UNIQUE NOCASE, store, room, rack, shelf, bin, archived. Seeded with one location with a fixed UUID, named "Unassigned" in the language of the first start |
 | unit | code UNIQUE, dimension, allowsDecimal, builtIn |
 | receipt | itemId, receivedDate, supplier, reference, batch, mfgDate?, expiryDate?, enteredMicro, enteredUnit, factorMicro, baseMicro, customJson, createdAt, updatedAt |

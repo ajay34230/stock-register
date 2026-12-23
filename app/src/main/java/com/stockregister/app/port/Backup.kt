@@ -220,7 +220,8 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
 
     /** Opens through Room (which migrates and checks the schema), then checks integrity and balances. */
     private suspend fun verify(file: File, photos: Int): BackupCounts {
-        val db = Room.databaseBuilder(context, AppDatabase::class.java, file.absolutePath).build()
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, file.absolutePath)
+            .addMigrations(*AppDatabase.MIGRATIONS).build()
         try {
             val sql = db.openHelper.writableDatabase
             val sound = sql.query("PRAGMA integrity_check").use { it.moveToFirst() && it.getString(0) == "ok" }

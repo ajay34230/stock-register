@@ -75,7 +75,7 @@
     <string name="field_code">Item code (optional)</string>
     <string name="field_precision">Decimal places</string>
     <string name="field_pack">In one packet</string>
-    <string name="field_pack_confirm">I have checked this pack size</string>
+    <string name="field_pack_confirm">I have checked these sizes</string>
     <string name="field_notes">Notes</string>
     <string name="photo_add">Add photo</string>
     <string name="photo_change">Change photo</string>
@@ -482,4 +482,11 @@
     <string name="err_destination">Choose where the stock goes.</string>
     <string name="err_whole_packets">There are not enough whole packets. Enter the quantity in %1$s.</string>
     <string name="err_custom">Give each of your own fields a different name.</string>
+    <string name="box_in">In one box (%1$s)</string>
+    <string name="field_box">In one box</string>
+    <string name="returned_by">Returned by</string>
+    <string name="count_add_found">Add found stock</string>
+    <string name="count_found_title">Which delivery is it from?</string>
+    <string name="count_found_elsewhere">Recorded at: %1$s. If it was only moved here, use Transfer instead.</string>
+    <string name="count_found_new">Not in this list, or in packets with IDs? Receive it as new stock.</string>
 </resources>

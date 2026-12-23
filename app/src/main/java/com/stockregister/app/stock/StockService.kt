@@ -33,7 +33,7 @@ class StockService(private val db: AppDatabase, private val clock: AppClock = Ap
         if (item.archived) reject(StockError.NotAllowed)
         if (db.master().location(r.locationId) == null) reject(StockError.NotFound)
         if (r.enteredMicro <= 0 || r.enteredMicro > Qty.MAX_ENTRY) reject(StockError.InvalidQuantity)
-        val factor = Units.factorMicro(r.unit, item.baseUnit, item.packMicro) ?: reject(StockError.NoConversion)
+        val factor = Units.factorMicro(r.unit, item.baseUnit, item.packMicro, item.boxMicro) ?: reject(StockError.NoConversion)
         checkUnitPrecision(r.unit, r.enteredMicro, item)
         val base = Qty.convert(r.enteredMicro, factor) ?: reject(StockError.TooPrecise)
         if (!Qty.fitsPrecision(base, item.precision)) reject(StockError.TooPrecise)
@@ -139,7 +139,7 @@ class StockService(private val db: AppDatabase, private val clock: AppClock = Ap
                 else -> b.locationId
             }
             val wanted = if (r.unit == Units.PACKET && item.baseUnit != Units.PACKET) receipt.packMicro
-            else Units.factorMicro(r.unit, item.baseUnit, receipt.packMicro)
+            else Units.factorMicro(r.unit, item.baseUnit, receipt.packMicro, item.boxMicro)
             val entered = wanted?.let { Qty.unconvert(portion.qtyMicro, it) }
             apply(Movement(
                 id = newId(), opId = opId, itemId = item.id, receiptId = b.receiptId, packetId = b.packetId,
@@ -164,7 +164,7 @@ class StockService(private val db: AppDatabase, private val clock: AppClock = Ap
         if (db.master().location(r.locationId) == null) reject(StockError.NotFound)
         if (r.enteredMicro <= 0) reject(StockError.InvalidQuantity)
         val factor = if (r.unit == Units.PACKET && item.baseUnit != Units.PACKET) receipt.packMicro ?: reject(StockError.NoConversion)
-        else Units.factorMicro(r.unit, item.baseUnit, receipt.packMicro) ?: reject(StockError.NoConversion)
+        else Units.factorMicro(r.unit, item.baseUnit, receipt.packMicro, item.boxMicro) ?: reject(StockError.NoConversion)
         checkUnitPrecision(r.unit, r.enteredMicro, item)
         val base = Qty.convert(r.enteredMicro, factor) ?: reject(StockError.TooPrecise)
         if (!Qty.fitsPrecision(base, item.precision)) reject(StockError.TooPrecise)

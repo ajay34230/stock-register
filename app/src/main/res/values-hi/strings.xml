@@ -75,7 +75,7 @@
     <string name="field_code">वस्तु कोड (वैकल्पिक)</string>
     <string name="field_precision">दशमलव के बाद अंक</string>
     <string name="field_pack">एक पैकेट में</string>
-    <string name="field_pack_confirm">मैंने यह पैकेट मात्रा जाँच ली है</string>
+    <string name="field_pack_confirm">मैंने ये मात्राएँ जाँच ली हैं</string>
     <string name="field_notes">टिप्पणी</string>
     <string name="photo_add">फ़ोटो जोड़ें</string>
     <string name="photo_change">फ़ोटो बदलें</string>
@@ -482,4 +482,11 @@
     <string name="err_destination">चुनें कि माल कहाँ जाएगा।</string>
     <string name="err_whole_packets">पूरे पैकेट इतने नहीं हैं। मात्रा %1$s में लिखें।</string>
     <string name="err_custom">अपनी हर जानकारी को अलग नाम दें।</string>
+    <string name="box_in">एक डिब्बे में (%1$s)</string>
+    <string name="field_box">एक डिब्बे में</string>
+    <string name="returned_by">किसने लौटाया</string>
+    <string name="count_add_found">मिला हुआ माल जोड़ें</string>
+    <string name="count_found_title">यह किस बार आए माल का है?</string>
+    <string name="count_found_elsewhere">यहाँ दर्ज है: %1$s। अगर माल केवल यहाँ लाया गया है, तो स्थानांतरण करें।</string>
+    <string name="count_found_new">इस सूची में नहीं, या ID वाले पैकेट हैं? इसे नए माल की तरह प्राप्त करें।</string>
 </resources>

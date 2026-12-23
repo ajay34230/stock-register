@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.stockregister.app.R
 import com.stockregister.app.core.Qty
+import com.stockregister.app.core.Units
 import com.stockregister.app.data.ItemDraft
 import com.stockregister.app.data.MasterError
 import com.stockregister.app.data.MasterResult
@@ -52,6 +53,7 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
     var code by rememberSaveable { mutableStateOf("") }
     var precision by rememberSaveable { mutableStateOf(-1) }
     var pack by rememberSaveable { mutableStateOf("") }
+    var box by rememberSaveable { mutableStateOf("") }
     var packChecked by rememberSaveable { mutableStateOf(false) }
     var notes by rememberSaveable { mutableStateOf("") }
     var photo by rememberSaveable { mutableStateOf<String?>(null) }
@@ -61,7 +63,7 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
     var saveFailed by remember { mutableStateOf(false) }
     var customError by remember { mutableStateOf(false) }
 
-    fun typed() = listOf(name, unit, category, minimum, code, precision.toString(), pack, notes, photo.orEmpty()) + custom.filter { it.isNotBlank() }
+    fun typed() = listOf(name, unit, category, minimum, code, precision.toString(), pack, box, notes, photo.orEmpty()) + custom.filter { it.isNotBlank() }
     /** The form as it was opened or last saved; null until an existing item is read. */
     var start by rememberSaveable { mutableStateOf(if (itemId == null) typed() else null) }
 
@@ -72,13 +74,14 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
         graph.db.items().get(itemId)?.let {
             name = it.name; unit = it.baseUnit; category = it.category; code = it.code; precision = it.precision
             minimum = if (it.minMicro > 0) Qty.format(it.minMicro) else ""
-            pack = it.packMicro?.let(Qty::format).orEmpty(); packChecked = it.packMicro != null
+            pack = it.packMicro?.let(Qty::format).orEmpty(); box = it.boxMicro?.let(Qty::format).orEmpty()
+            packChecked = it.packMicro != null || it.boxMicro != null
             notes = it.notes; photo = it.photo; custom = readCustom(it.customJson).flatMap { p -> listOf(p.first, p.second) }
         }
         start = typed()
         loaded = true
         // Nothing that was filled in earlier stays out of sight.
-        more = listOf(category, minimum, pack, notes, photo.orEmpty()).any { it.isNotEmpty() } || custom.isNotEmpty()
+        more = listOf(category, minimum, pack, box, notes, photo.orEmpty()).any { it.isNotEmpty() } || custom.isNotEmpty()
     }
     LaunchedEffect(seedUnit) {
         if (seeded || seedUnit.isNullOrEmpty()) return@LaunchedEffect
@@ -113,14 +116,16 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
         }
         val min = if (minimum.isBlank()) 0L else Qty.parse(minimum)
         val packMicro = if (pack.isBlank()) null else Qty.parse(pack)?.takeIf { it > 0 }
-        if (min == null || (pack.isNotBlank() && (packMicro == null || !packChecked))) {
+        val boxMicro = if (box.isBlank() || unit == Units.BOX) null else Qty.parse(box)?.takeIf { it > 0 }
+        val sizesMissing = (pack.isNotBlank() && packMicro == null) || (box.isNotBlank() && unit != Units.BOX && boxMicro == null)
+        if (min == null || sizesMissing || ((packMicro != null || boxMicro != null) && !packChecked)) {
             error = MasterError.BAD_VALUE
             more = true
             return
         }
         val draft = ItemDraft(
             name = name, code = code, category = category, baseUnit = unit, precision = precision.takeIf { it >= 0 },
-            minMicro = min, packMicro = packMicro, photo = photo, notes = notes,
+            minMicro = min, packMicro = packMicro, boxMicro = boxMicro, photo = photo, notes = notes,
             customJson = writeCustom(custom.chunked(2).map { it[0] to it[1] }),
         )
         submit.submit({ graph.master.saveItem(draft, itemId) }, { saveFailed = true }) { result ->
@@ -150,7 +155,7 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
             if (it != unit) {
                 // Pack size and low stock level were typed for the old unit: show them again and ask to confirm.
                 packChecked = false
-                if (pack.isNotBlank() || minimum.isNotBlank()) more = true
+                if (pack.isNotBlank() || box.isNotBlank() || minimum.isNotBlank()) more = true
             }
             unit = it; precision = -1
         }, tag = "unit")
@@ -165,7 +170,8 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
                 precision, { precision = it },
             )
             Field(pack, { pack = it; packChecked = false }, stringResource(R.string.pack_in, unit), number = true)
-            if (pack.isNotBlank()) {
+            if (unit != Units.BOX) Field(box, { box = it; packChecked = false }, stringResource(R.string.box_in, unit), number = true, tag = "box")
+            if (pack.isNotBlank() || box.isNotBlank()) {
                 CheckRow(stringResource(R.string.field_pack_confirm), packChecked, { packChecked = it }, Modifier.fillMaxWidth())
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {

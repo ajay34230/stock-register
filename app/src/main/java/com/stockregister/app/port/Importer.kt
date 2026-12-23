@@ -18,7 +18,7 @@ import java.util.UUID
 
 enum class Field(val header: String, val items: Boolean) {
     CODE("Code", true), NAME("Name", true), UNIT("Unit", true), CATEGORY("Category", true),
-    MINIMUM("Low stock level", true), PACK("Pack size", true), NOTES("Notes", true),
+    MINIMUM("Low stock level", true), PACK("Pack size", true), BOX("Box size", true), NOTES("Notes", true),
     S_CODE("Item code", false), S_NAME("Item name", false), S_QUANTITY("Quantity", false), S_UNIT("Unit", false),
     S_RECEIVED("Received date", false), S_LOCATION("Location", false), S_BATCH("Batch", false),
     S_EXPIRY("Expiry date", false), S_MFG("Manufactured date", false), S_SUPPLIER("Supplier", false), S_REFERENCE("Reference", false),
@@ -73,7 +73,7 @@ class Importer(
                 row("Fill the Items sheet (master data) and the Opening Stock sheet. This sheet is ignored."),
                 row("Required: Items need Name and Unit. Stock needs Item code or Item name, Quantity and Unit."),
                 row("Dates are yyyy-mm-dd. Keep cells as text. Formulas are refused."),
-                row("Example item: Code RICE-01, Name Basmati Rice, Unit kg, Low stock level 10, Pack size 2.5"),
+                row("Example item: Code RICE-01, Name Basmati Rice, Unit kg, Low stock level 10, Pack size 2.5, Box size 25 (both in the item's unit)"),
                 row("Example stock: Item code RICE-01, Quantity 4, Unit Packet, Received date 2026-01-15, Location Store 01"),
             )
             XlsxWriter.write(out, listOf(
@@ -126,7 +126,8 @@ class Importer(
             val unit = unitCode(value(row, Field.UNIT)) ?: run { fail(RowProblem.UNKNOWN_UNIT); null } ?: continue
             val minimum = value(row, Field.MINIMUM).let { if (it.isEmpty()) 0L else Qty.parse(it) }
             val pack = value(row, Field.PACK).let { if (it.isEmpty()) null else Qty.parse(it)?.takeIf { p -> p > 0 } }
-            if (minimum == null || (pack == null && value(row, Field.PACK).isNotEmpty())) { fail(RowProblem.BAD_NUMBER); continue }
+            val box = value(row, Field.BOX).let { if (it.isEmpty()) null else Qty.parse(it)?.takeIf { b -> b > 0 } }
+            if (minimum == null || (box == null && value(row, Field.BOX).isNotEmpty()) || (pack == null && value(row, Field.PACK).isNotEmpty())) { fail(RowProblem.BAD_NUMBER); continue }
             if (code.isNotEmpty() && !codes.add(code.lowercase())) { fail(RowProblem.DUPLICATE_CODE); continue }
             val exists = if (code.isNotEmpty()) db.items().byCode(code) != null else db.items().byName(name).isNotEmpty()
             val key = rowKey(ITEMS, listOf(code, name, unit))
@@ -134,7 +135,7 @@ class Importer(
             if (exists || db.master().imported(key) > 0) { duplicates++; continue }
             items += NewItem(
                 ItemDraft(name = name, code = code, category = value(row, Field.CATEGORY), baseUnit = unit,
-                    minMicro = minimum, packMicro = pack, notes = value(row, Field.NOTES)),
+                    minMicro = minimum, packMicro = pack, boxMicro = box, notes = value(row, Field.NOTES)),
                 key,
             )
         }
@@ -182,8 +183,9 @@ class Importer(
             val unit = unitCode(unitText.ifEmpty { base })
             if (unit == null) { fail(RowProblem.UNKNOWN_UNIT); continue }
             val pack = item?.packMicro ?: draft?.packMicro
-            val factor = Units.factorMicro(unit, base, pack)
-            val precision = item?.precision ?: db.master().unit(base)?.let { master.precisionFor(it, null, pack) } ?: 0
+            val box = if (item != null) item.boxMicro else draft?.boxMicro
+            val factor = Units.factorMicro(unit, base, pack, box)
+            val precision = item?.precision ?: db.master().unit(base)?.let { master.precisionFor(it, null, pack, box) } ?: 0
             val converted = factor?.let { Qty.convert(quantity, it) }
             val whole = db.master().unit(unit)?.allowsDecimal == true || quantity % Qty.ONE == 0L
             val packFits = unit != Units.PACKET || Qty.fitsPrecision(factor ?: 0L, precision)
