@@ -20,7 +20,7 @@ Token usage: no counter available, tracked by step only.
 Verification §09 A–J: not formally run; that is O2. Unit and UI tests cover parts of it on the JVM (Robolectric) only.
 
 ## Decisions
-- New app "Stock Register", `com.stockregister.app`; repo held only a README.
+- New app "XV Inventory", `com.stockregister.app`; repo held only a README.
 - Balances are cached and always checkable against an immutable ledger.
 - Expired is derived from the date, never stored.
 - JobScheduler replaces WorkManager to keep network permissions out.

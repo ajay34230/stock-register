@@ -1,4 +1,6 @@
-# Stock Register
+# XV Inventory
+
+<img src="docs/brand/logo-512.png" width="96" alt="XV Inventory logo">
 
 An offline Android app for a store: keep items and stock, scan QR labels, print labels and make reports.
 Written in Kotlin with Jetpack Compose and Material 3. English and Hindi.
@@ -54,7 +56,7 @@ python3 -I tools/report_check.py app/build/reports-out   # opens the Excel and P
 
 Screen pictures from the tests are in `app/build/screens`. There are no tests that run on a phone or emulator.
 
-The debug app is called "Stock Register (Debug)" and has its own ID, `com.stockregister.app.debug`. The release ID is `com.stockregister.app`.
+The debug app is called "XV Inventory (Debug)" and has its own ID, `com.stockregister.app.debug`. The release ID is `com.stockregister.app`.
 
 ## Project layout
 

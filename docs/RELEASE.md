@@ -7,8 +7,8 @@
 
 | Version | App ID | Name on the phone |
 |---|---|---|
-| Debug | `com.stockregister.app.debug` | Stock Register (Debug) |
-| Release | `com.stockregister.app` | Stock Register |
+| Debug | `com.stockregister.app.debug` | XV Inventory (Debug) |
+| Release | `com.stockregister.app` | XV Inventory |
 
 - Because the IDs differ, the release app installs **beside** the debug app. It does not replace it and it starts empty. Move your data with a backup, as described in step 7.
 - Android never updates an app with an APK that has the same ID but a **different signing key**. This happens when you change your release key, or when a debug APK was built on another computer. The only way forward is: back up inside the app, uninstall, install the new APK, restore.

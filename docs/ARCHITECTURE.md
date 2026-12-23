@@ -5,7 +5,7 @@ Design decisions for `docs/MASTER_PROMPT.txt` (sections cited as §). The master
 ## 1. Stack
 
 Single `:app` module, Kotlin, Compose Material 3, Room, coroutines/Flow, manual DI (`AppGraph`), no DI framework.
-Package `com.stockregister.app`; debug uses suffix `.debug` and label "Stock Register (Debug)", so a later release installs beside it. minSdk 26, compileSdk/targetSdk 36, JVM target 17.
+Package `com.stockregister.app`; debug uses suffix `.debug` and label "XV Inventory (Debug)", so a later release installs beside it. minSdk 26, compileSdk/targetSdk 36, JVM target 17.
 
 | Need | Choice | Reason |
 |---|---|---|
