@@ -113,7 +113,7 @@ fun BulkScreen() {
     val items by produceState(emptyList<Item>()) { value = graph.db.items().all().filter { !it.archived } }
     val shown = items.filter { query.isBlank() || it.name.contains(query.trim(), true) || it.code.contains(query.trim(), true) }
     Page(stringResource(R.string.qr_bulk), onBack = { nav.popBackStack() }, scroll = false) {
-        Field(query, { query = it }, stringResource(R.string.search_hint))
+        Field(query, { query = it }, stringResource(R.string.search_items))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton({ chosen = (chosen + shown.map { it.id }).distinct().take(BULK_LIMIT) }) { Text(stringResource(R.string.select_all)) }
             TextButton({ chosen = emptyList() }) { Text(stringResource(R.string.clear)) }

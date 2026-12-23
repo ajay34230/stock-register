@@ -273,7 +273,7 @@
     <string name="decoded_text">Text inside the QR</string>
     <string name="qr_public">Anyone who scans the code can read this text.</string>
     <string name="pages_summary">Labels: %1$d · Pages: %2$d</string>
-    <string name="err_fit">The label does not fit on the paper.</string>
+    <string name="err_fit">The label does not fit on the paper. Largest size here: %1$s × %2$s mm.</string>
     <string name="err_dense">The code is too small to scan. Use a bigger label or fewer fields.</string>
     <string name="warn_dense">The code is very fine. Print one label and test it first.</string>
     <string name="warn_clipped">Some text does not fit and will be left off. Use a bigger label or smaller text.</string>
@@ -416,7 +416,7 @@
     <string name="landscape">Landscape page</string>
     <string name="per_page">%1$d labels fit on one page</string>
     <string name="fill_page">Fill the page</string>
-    <string name="err_page_size">Page sides must be 20 to 420 mm.</string>
+    <string name="err_page_size">Page sides must be 20 to 1189 mm.</string>
     <string name="discard_title">Discard what you typed?</string>
     <string name="discard">Discard</string>
     <string name="keep_editing">Keep editing</string>
@@ -461,4 +461,20 @@
     <string name="export_as_excel">Excel</string>
     <string name="pack_in">In one packet (%1$s)</string>
     <string name="automatic">Automatic</string>
+    <string name="err_print_paper">These labels need paper of %1$d × %2$d mm. Choose that paper size.</string>
+    <string name="err_label_quantity">Enter only a number. Write the unit in the Unit field.</string>
+    <string name="err_label_text">The text cannot be put in the code. Check the entered values.</string>
+    <string name="err_label_size">Label sides must be 15 to 1189 mm.</string>
+    <string name="err_range">Enter %1$d to %2$d.</string>
+    <string name="err_bt_unreadable">Not sent. The code is not readable at this size on a Bluetooth printer: %1$s</string>
+    <string name="label_preview">Label preview</string>
+    <string name="label_checking">Checking labels: %1$d of %2$d</string>
+    <string name="bulk_note">Shown here: the first label. Your choices apply to all %1$d labels.</string>
+    <string name="bulk_failed">These labels cannot be printed (%1$d)</string>
+    <string name="bulk_clipped">Some text will be left off on these labels (%1$d)</string>
+    <string name="bulk_leave_out">Leave these labels out</string>
+    <string name="png_single">PNG holds one label only. Use PDF for many labels.</string>
+    <string name="print_test">Print one test label</string>
+    <string name="roll_58">58 mm roll: 48 × 60 mm</string>
+    <string name="roll_80">80 mm roll: 72 × 50 mm</string>
 </resources>

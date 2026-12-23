@@ -273,7 +273,7 @@
     <string name="decoded_text">QR के अंदर का पाठ</string>
     <string name="qr_public">कोड स्कैन करने वाला कोई भी यह पाठ पढ़ सकता है।</string>
     <string name="pages_summary">लेबल: %1$d · पेज: %2$d</string>
-    <string name="err_fit">लेबल कागज़ पर नहीं आता।</string>
+    <string name="err_fit">लेबल कागज़ पर नहीं आता। यहाँ सबसे बड़ा आकार: %1$s × %2$s mm।</string>
     <string name="err_dense">कोड इतना छोटा है कि स्कैन नहीं होगा। बड़ा लेबल लें या जानकारी कम करें।</string>
     <string name="warn_dense">कोड बहुत बारीक है। पहले एक लेबल छापकर जाँचें।</string>
     <string name="warn_clipped">कुछ पाठ नहीं आता और छूट जाएगा। बड़ा लेबल या छोटे अक्षर लें।</string>
@@ -416,7 +416,7 @@
     <string name="landscape">आड़ा पेज</string>
     <string name="per_page">एक पेज पर %1$d लेबल आते हैं</string>
     <string name="fill_page">पूरा पेज भरें</string>
-    <string name="err_page_size">पेज की भुजाएँ 20 से 420 mm हों।</string>
+    <string name="err_page_size">पेज की भुजाएँ 20 से 1189 mm हों।</string>
     <string name="discard_title">लिखी हुई जानकारी छोड़ दें?</string>
     <string name="discard">छोड़ दें</string>
     <string name="keep_editing">लिखना जारी रखें</string>
@@ -461,4 +461,20 @@
     <string name="export_as_excel">Excel</string>
     <string name="pack_in">एक पैकेट में (%1$s)</string>
     <string name="automatic">अपने आप</string>
+    <string name="err_print_paper">इन लेबल के लिए %1$d × %2$d mm का कागज़ चाहिए। वही आकार चुनें।</string>
+    <string name="err_label_quantity">केवल संख्या लिखें। इकाई को इकाई वाले खाने में लिखें।</string>
+    <string name="err_label_text">यह पाठ कोड में नहीं डाला जा सकता। लिखे मान जाँचें।</string>
+    <string name="err_label_size">लेबल की भुजाएँ 15 से 1189 mm हों।</string>
+    <string name="err_range">%1$d से %2$d तक लिखें।</string>
+    <string name="err_bt_unreadable">नहीं भेजा गया। इस आकार में ब्लूटूथ प्रिंटर पर कोड पढ़ा नहीं जाएगा: %1$s</string>
+    <string name="label_preview">लेबल का पूर्वावलोकन</string>
+    <string name="label_checking">लेबल जाँचे जा रहे हैं: %2$d में से %1$d</string>
+    <string name="bulk_note">यहाँ पहला लेबल दिख रहा है। आपके चुनाव सभी %1$d लेबल पर लागू होंगे।</string>
+    <string name="bulk_failed">ये लेबल प्रिंट नहीं हो सकते (%1$d)</string>
+    <string name="bulk_clipped">इन लेबल पर कुछ पाठ छूट जाएगा (%1$d)</string>
+    <string name="bulk_leave_out">इन लेबल को हटाएँ</string>
+    <string name="png_single">PNG में केवल एक लेबल आता है। कई लेबल के लिए PDF लें।</string>
+    <string name="print_test">एक जाँच लेबल प्रिंट करें</string>
+    <string name="roll_58">58 mm रोल: 48 × 60 mm</string>
+    <string name="roll_80">80 mm रोल: 72 × 50 mm</string>
 </resources>
