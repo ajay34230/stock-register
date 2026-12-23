@@ -92,7 +92,7 @@ The checksum shows that a file was not changed or damaged. The certificate shows
 2. If the old app has the **same ID and a different key**, uninstall it now. If it is the debug app, leave it installed until step 5 is done.
 3. Copy the release APK to the phone and open it, or run `adb install app-release.apk`. Android may ask you to allow installs from this source.
 4. In the new app, open **Settings**, tap **Restore a backup**, choose the file, check the numbers and tap **Replace**. The app restarts.
-5. Check some items, photos and an old label. Then tap **Check stock records** in Settings. It must say "All balances match the ledger."
+5. Check some items, photos and an old label. Then tap **Check stock records** in Settings. It must say "All stock records are correct."
 6. When everything is correct, uninstall the debug app if you had it.
 
 A release signed with the **same key** and the same ID installs over the old one and keeps the data. Make a backup anyway.

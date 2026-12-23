@@ -16,7 +16,8 @@ Fixed English keys, in this order. Empty fields are omitted.
 - Scope defines the quantity: item total; batch, receipt or location balance; packet contents; or typed value. An Item label omits batch, expiry and location. A Batch label prints a date only when all its receipts agree.
 - Reference is `label.id`. The same target reuses its label (`targetKey`), so copies keep one identity; each tracked packet has its own.
 - The optional ID-only mode is not implemented; every code carries readable fields.
-- Notes, prices and personal details are off by default. The editor warns that anyone can read the code.
+- Supplier, supplier bill and the item's or receipt's own fields are off by default. Notes are never offered. The editor warns that anyone can read the code.
+- Name, Scope and Reference are always in the code. A standalone label gets a new Reference when its text changes after it was printed or saved.
 
 ## Limits
 
@@ -25,6 +26,8 @@ Parse: 4096 bytes, 64 lines.
 Density: module size = QR box mm / (modules + 8). Below 0.33 mm warn; below 0.20 mm block. Raster output uses whole dots per module.
 
 The encoder reads each code back. If the standard mask does not read, it tries the other seven masks; all are valid QR codes. If none reads, the label is not printed.
+
+Before a Bluetooth job, the black and white dots at 203 dpi are read back too. In a bulk job every label is checked, and nothing is sent while one fails.
 
 ## Parsing
 
@@ -44,9 +47,10 @@ Never throw, open links or write data. Show text with control, zero-width and bi
 1. No reference or no local label row → "Printed snapshot • current balance unknown".
 2. Local SNAPSHOT label → same snapshot table; no stock link.
 3. Linked label: Scope must match the row. Item ID and Batch must equal the current value or an earlier value in `audit_log`. Otherwise `Mismatch`: no linking, no stock actions, offer manual search.
-4. Match → current values, with Printed snapshot toggle and a Field / Printed / Current table marking changes. If stock is split, list allocations. Never fall back to another batch by name.
+4. A Batch label whose batch name was corrected on every receipt follows the corrected name through `audit_log`.
+5. Match → current values, a switch to show the printed values, and a list of changed fields with Printed and Current values. The time the label was made and the last stock entry are shown. If stock is split, list allocations. Never fall back to another batch by name.
 
-Import from a snapshot opens a prefilled item draft with duplicate suggestions. Adding stock is a separate receipt confirmation.
+Another phone's label can open a new item with its name and unit. If similar items exist, it can open Receive for one of them with the batch and dates. The printed quantity is never copied, and adding stock always needs its own confirmation.
 
 ## Required vectors
 
