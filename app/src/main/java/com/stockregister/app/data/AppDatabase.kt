@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.stockregister.app.R
 import com.stockregister.app.core.Units
 import java.util.UUID
 
@@ -36,11 +37,11 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private val callback = object : Callback() {
+        private fun callback(context: Context) = object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 db.execSQL(
-                    "INSERT INTO location (id, name, store, room, rack, shelf, bin, archived) VALUES (?, 'Unassigned', '', '', '', '', '', 0)",
-                    arrayOf(UNASSIGNED_LOCATION_ID),
+                    "INSERT INTO location (id, name, store, room, rack, shelf, bin, archived) VALUES (?, ?, '', '', '', '', '', 0)",
+                    arrayOf(UNASSIGNED_LOCATION_ID, context.getString(R.string.unassigned)),
                 )
                 Units.builtins.forEach {
                     db.execSQL(
@@ -58,9 +59,9 @@ abstract class AppDatabase : RoomDatabase() {
         // No destructive migration is ever configured: an upgrade without a migration must fail, not erase.
         fun build(context: Context, name: String = NAME): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING).addCallback(callback).build()
+                .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING).addCallback(callback(context)).build()
 
         fun inMemory(context: Context): AppDatabase =
-            Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).addCallback(callback).build()
+            Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).addCallback(callback(context)).build()
     }
 }

@@ -283,4 +283,15 @@ class StockTest {
         assertEquals("expired stock moves only when chosen itself", listOf("old"), taken(com.stockregister.app.ui.stock.rowKey(old)))
         assertEquals(emptyList<String>(), taken("scan:batch:old"))
     }
+
+    @Test fun heldStockIsNeverIssuedEvenWhenAskedForDirectly() = runBlocking {
+        for (hold in listOf(OpType.QUARANTINE, OpType.DAMAGE)) {
+            val item = f.item("Held $hold"); f.receive(item, "5", "kg")
+            f.stock.move(f.id(), MoveRequest(hold, item, listOf(Portion(Allocation.bucketOf(f.rows(item).single()), f.q("5"))), "kg", reason = "wet"))
+            val held = Portion(Allocation.bucketOf(f.rows(item).single()), f.q("1"))
+            assertTrue(f.stock.move(f.id(), MoveRequest(OpType.ISSUE, item, listOf(held), "kg")) is PostResult.Rejected)
+            assertEquals(f.q("5"), f.total(item))
+        }
+        checkLedger()
+    }
 }

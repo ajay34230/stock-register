@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import android.text.TextUtils
 import com.stockregister.app.core.Qty
 import com.stockregister.app.print.ImagePdf
 import java.io.OutputStream
@@ -39,7 +38,23 @@ object PdfTable {
         fun layout(text: String, paint: TextPaint, width: Float, right: Boolean) =
             StaticLayout.Builder.obtain(text, 0, text.length, paint, (width - 2 * pad).toInt().coerceAtLeast(1))
                 .setAlignment(if (right) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL)
-                .setMaxLines(4).setEllipsize(TextUtils.TruncateAt.END).setIncludePad(false).build()
+                .setIncludePad(false).build()
+
+        /** Nothing is cut: text taller than [room] continues in further pieces, one page each. */
+        fun split(cells: List<StaticLayout>, room: Float): List<List<StaticLayout>> {
+            val height = cells.maxOf { cell -> (0 until cell.lineCount).maxOf { cell.getLineBottom(it) - cell.getLineTop(it) } }
+            val lines = ((room - 2 * pad) / height).toInt().coerceAtLeast(1)
+            val pieces = (cells.maxOf { it.lineCount } + lines - 1) / lines
+            if (pieces == 1) return listOf(cells)
+            return List(pieces) { piece ->
+                cells.mapIndexed { i, cell ->
+                    val from = piece * lines
+                    val to = minOf(from + lines, cell.lineCount)
+                    val text = if (from >= to) "" else cell.text.substring(cell.getLineStart(from), cell.getLineEnd(to - 1))
+                    layout(text, body, widths[i], table.columns[i].numeric)
+                }
+            }
+        }
 
         fun drawRow(cells: List<StaticLayout>) {
             var x = margin
@@ -59,9 +74,14 @@ object PdfTable {
             page++
             bitmap.eraseColor(Color.WHITE)
             y = margin
-            canvas.drawText(table.title, margin, y + title.textSize, title)
-            y += title.textSize * 1.5f
-            table.subtitle.forEach { canvas.drawText(it, margin, y + body.textSize, body); y += body.textSize * 1.4f }
+            (listOf(table.title to title) + table.subtitle.map { it to body }).forEach { (text, paint) ->
+                val block = layout(text, paint, usable + 2 * pad, false)
+                canvas.save()
+                canvas.translate(margin, y)
+                block.draw(canvas)
+                canvas.restore()
+                y += block.height + paint.textSize * 0.3f
+            }
             y += pad
             drawRow(table.columns.mapIndexed { i, c -> layout(c.title, head, widths[i], c.numeric) })
         }
@@ -74,16 +94,19 @@ object PdfTable {
         }
 
         startPage()
+        val room = bottom - y
         for (row in table.rows) {
             val cells = row.mapIndexed { i, cell ->
                 val text = when (cell) { is Cell.Text -> cell.value; is Cell.Number -> Qty.format(cell.micro) }
                 layout(text, body, widths[i], table.columns[i].numeric)
             }
-            if (y + cells.maxOf { it.height } + 2 * pad > bottom) {
-                endPage()
-                startPage()
+            split(cells, room).forEach { piece ->
+                if (y + piece.maxOf { it.height } + 2 * pad > bottom) {
+                    endPage()
+                    startPage()
+                }
+                drawRow(piece)
             }
-            drawRow(cells)
         }
         endPage()
         pdf.finish()

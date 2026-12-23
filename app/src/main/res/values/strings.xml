@@ -432,4 +432,5 @@
     <string name="balance_at">After: %1$s</string>
     <string name="search_items">Search items</string>
     <string name="imp_no_sheet">Sheet not found: %1$s. This file has: %2$s. Use the blank Excel template.</string>
+    <string name="unassigned">Unassigned</string>
 </resources>

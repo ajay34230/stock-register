@@ -40,4 +40,16 @@ class ReportTest {
         val many = build(ReportType.LEDGER).let { it.copy(rows = List(120) { i -> it.rows[i % it.rows.size] }) }
         File(dir, "ledger.pdf").outputStream().use { PdfTable.write(it, many) }
     }
+
+    /** Text that needs several pages is continued, never shortened. */
+    @Test fun longTextInAPdfReportIsContinuedOnFurtherPages() {
+        fun pages(words: Int): Int {
+            val row = listOf<Cell>(Cell.Text("Rice"), Cell.Text(List(words) { "word$it" }.joinToString(" ")))
+            val out = java.io.ByteArrayOutputStream()
+            PdfTable.write(out, Table("T", listOf("x"), listOf(Column("Item"), Column("Reason")), listOf(row)))
+            return Regex("/Type /Page[^s]").findAll(out.toString("ISO-8859-1")).count()
+        }
+        assertEquals(1, pages(200))
+        assertTrue(pages(6000) >= 3)
+    }
 }
