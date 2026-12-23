@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.stockregister.app.R
 import com.stockregister.app.ui.components.Field
+import com.stockregister.app.ui.components.isCompact
 import org.json.JSONObject
 
 fun readCustom(json: String): List<Pair<String, String>> = runCatching {
@@ -26,10 +27,15 @@ fun writeCustom(fields: List<Pair<String, String>>): String {
 fun CustomFields(value: List<String>, onChange: (List<String>) -> Unit) {
     // Flat list: name, value, name, value … (saveable without a custom saver).
     for (i in value.indices step 2) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            fun set(at: Int, text: String) = onChange(value.toMutableList().also { it[at] = text })
-            Field(value[i], { set(i, it) }, stringResource(R.string.custom_name), Modifier.weight(1f))
-            Field(value[i + 1], { set(i + 1, it) }, stringResource(R.string.custom_value), Modifier.weight(1f))
+        fun set(at: Int, text: String) = onChange(value.toMutableList().also { it[at] = text })
+        val name = @Composable { modifier: Modifier -> Field(value[i], { set(i, it) }, stringResource(R.string.custom_name), modifier) }
+        val text = @Composable { modifier: Modifier -> Field(value[i + 1], { set(i + 1, it) }, stringResource(R.string.custom_value), modifier) }
+        if (isCompact()) {
+            name(Modifier)
+            text(Modifier)
+        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            name(Modifier.weight(1f))
+            text(Modifier.weight(1f))
         }
     }
     if (value.size < 40) TextButton({ onChange(value + listOf("", "")) }) { Text(stringResource(R.string.custom_add)) }

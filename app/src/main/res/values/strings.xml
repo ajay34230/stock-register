@@ -43,7 +43,7 @@
     <string name="home_items">Items</string>
     <string name="home_received_today">Received today</string>
     <string name="home_issued_today">Issued today</string>
-    <string name="home_quantities">Stock by unit</string>
+    <string name="home_quantities">Total stock (including held)</string>
     <string name="home_quick">Quick actions</string>
     <string name="home_welcome">Welcome</string>
     <string name="home_welcome_text">Add your first item, scan a label or make a QR code. Everything stays on this phone.</string>
@@ -84,7 +84,7 @@
     <string name="custom_add">Add field</string>
     <string name="custom_name">Field name</string>
     <string name="custom_value">Value</string>
-    <string name="duplicate_warning">An item with this name already exists. Save only if it is different.</string>
+    <string name="duplicate_warning">Already in the list: %1$s. Save only if this is a different item.</string>
     <string name="save_and_receive">Save and receive</string>
     <string name="field_quantity">Quantity</string>
     <string name="field_received">Received on</string>
@@ -433,4 +433,9 @@
     <string name="search_items">Search items</string>
     <string name="imp_no_sheet">Sheet not found: %1$s. This file has: %2$s. Use the blank Excel template.</string>
     <string name="unassigned">Unassigned</string>
+    <string name="inventory_none">No items yet. Add your first item.</string>
+    <string name="print_label">Print label</string>
+    <string name="set_stock_work">Stock work</string>
+    <string name="unit_with_decimals">Decimals allowed</string>
+    <string name="unit_whole">Whole numbers only</string>
 </resources>

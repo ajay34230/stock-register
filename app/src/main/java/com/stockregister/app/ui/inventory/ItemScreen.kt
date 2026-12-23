@@ -7,7 +7,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -16,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.stockregister.app.R
 import com.stockregister.app.core.Qty
@@ -26,6 +26,7 @@ import com.stockregister.app.data.StockStatus
 import com.stockregister.app.sys.Photos
 import com.stockregister.app.ui.*
 import com.stockregister.app.ui.components.*
+import com.stockregister.app.ui.theme.outlined
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -62,7 +63,6 @@ fun packetText(rows: List<StockRow>, unit: String): String? {
     else stringResource(R.string.packets_loose, full.toString(), amount(loose, unit))
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ItemScreen(itemId: String) {
     val graph = LocalGraph.current
@@ -83,6 +83,7 @@ fun ItemScreen(itemId: String) {
             DropdownMenu(menu, { menu = false }) {
                 fun entry(label: Int, action: () -> Unit) = label to action
                 listOf(
+                    entry(R.string.print_label) { nav.navigate("targets/$itemId") },
                     entry(R.string.quarantine) { nav.navigate("move/QUARANTINE/$itemId") },
                     entry(R.string.release) { nav.navigate("move/RELEASE/$itemId") },
                     entry(R.string.damage) { nav.navigate("move/DAMAGE/$itemId") },
@@ -104,7 +105,8 @@ fun ItemScreen(itemId: String) {
         if (s == null) return@Page
         val item = s.item
         Photo(item.photo, Modifier.fillMaxWidth().height(180.dp))
-        SectionCard {
+        SectionCard(modifier = Modifier.outlined()) {
+            Text(item.name, Modifier.testTag("item_name"), style = MaterialTheme.typography.titleLarge)
             Text(item.code, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(amount(s.availableMicro, item.baseUnit), style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("available"))
@@ -115,26 +117,19 @@ fun ItemScreen(itemId: String) {
             }
             Badges(statusesOf(s, soon) + extra)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ nav.navigate("receive?item=$itemId") }, Modifier.weight(1f).heightIn(min = 52.dp).testTag("receive")) {
-                Text(stringResource(R.string.receive), maxLines = 1)
-            }
-            FilledTonalButton({ nav.navigate("move/ISSUE/$itemId") }, Modifier.weight(1f).heightIn(min = 52.dp).testTag("issue")) {
-                Text(stringResource(R.string.issue), maxLines = 1)
-            }
-            OutlinedButton({ nav.navigate("move/TRANSFER/$itemId") }, Modifier.weight(1f).heightIn(min = 52.dp).testTag("transfer"),
-                contentPadding = PaddingValues(horizontal = 6.dp)) {
-                Text(stringResource(R.string.transfer))
-            }
-        }
-        SectionCard(stringResource(R.string.tbl_stock)) {
+        ButtonRow(
+            { Button({ nav.navigate("receive?item=$itemId") }, it.testTag("receive"), contentPadding = TightButton) { Text(stringResource(R.string.receive), textAlign = TextAlign.Center) } },
+            { FilledTonalButton({ nav.navigate("move/ISSUE/$itemId") }, it.testTag("issue"), contentPadding = TightButton) { Text(stringResource(R.string.issue), textAlign = TextAlign.Center) } },
+            { OutlinedButton({ nav.navigate("move/TRANSFER/$itemId") }, it.testTag("transfer"), contentPadding = TightButton) { Text(stringResource(R.string.transfer), textAlign = TextAlign.Center) } },
+        )
+        SectionCard(stringResource(R.string.tbl_stock), Modifier.outlined()) {
             KeyValue(stringResource(R.string.status_available), amount(s.availableMicro, item.baseUnit), highlight = true)
             KeyValue(stringResource(R.string.status_held), amount(s.heldMicro, item.baseUnit))
             if (item.minMicro > 0) KeyValue(stringResource(R.string.tbl_min), amount(item.minMicro, item.baseUnit))
             s.nextExpiry?.let { KeyValue(stringResource(R.string.tbl_next_expiry), it) }
         }
         if (rows.isNotEmpty()) {
-            SectionCard(stringResource(R.string.tbl_batches)) {
+            SectionCard(stringResource(R.string.tbl_batches), Modifier.outlined()) {
                 rows.groupBy { it.balance.receiptId }.values.forEach { receipt ->
                     val first = receipt.first()
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -165,7 +160,7 @@ fun ItemScreen(itemId: String) {
         }
         val custom = readCustom(item.customJson)
         if (item.category.isNotEmpty() || item.notes.isNotEmpty() || custom.isNotEmpty() || item.packMicro != null) {
-            SectionCard(stringResource(R.string.tbl_details)) {
+            SectionCard(stringResource(R.string.tbl_details), Modifier.outlined()) {
                 if (item.category.isNotEmpty()) KeyValue(stringResource(R.string.field_category), item.category)
                 item.packMicro?.let { KeyValue(stringResource(R.string.field_pack), "${Qty.format(it)} ${item.baseUnit}") }
                 custom.forEach { (k, v) -> KeyValue(k, v) }
