@@ -14,6 +14,7 @@ import androidx.navigation.NavHostController
 import com.stockregister.app.AppGraph
 import com.stockregister.app.R
 import com.stockregister.app.core.Qty
+import com.stockregister.app.core.isIsoDate
 import com.stockregister.app.data.MasterError
 import com.stockregister.app.data.OpType
 import com.stockregister.app.stock.StockError
@@ -41,6 +42,21 @@ fun rememberToday(): java.time.LocalDate {
 }
 
 fun amount(micro: Long, unit: String) = "${Qty.format(micro)} $unit"
+
+/** "2027-01-05" as "5 Jan 2027", also in front of a time. Any other text comes back unchanged. For the screen only: files and codes keep ISO dates. */
+fun showDate(text: String, locale: java.util.Locale): String {
+    val day = text.take(10)
+    if (!isIsoDate(day) || (text.length > 10 && text[10] != ' ')) return text
+    return java.time.LocalDate.parse(day).format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", locale)) + text.drop(10)
+}
+
+@Composable
+fun showDate(text: String): String = showDate(text, androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
+
+/** Bluetooth printer types: the stored code and the name people see. */
+@Composable
+fun printerTypes(): List<Pair<String, String>> =
+    listOf("TSPL" to stringResource(R.string.printer_label), "ESCPOS" to stringResource(R.string.printer_slip))
 
 /** Runs one submission at a time; survives rotation so a post is never cut off or repeated. */
 class SubmitViewModel : ViewModel() {

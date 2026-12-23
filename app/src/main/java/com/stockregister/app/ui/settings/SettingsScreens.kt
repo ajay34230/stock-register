@@ -30,17 +30,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-private fun Link(label: String, chevron: Boolean = true, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        if (chevron) Icon(ChevronIcon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
 fun SettingsScreen() {
     val graph = LocalGraph.current
     val nav = LocalNav.current
@@ -67,24 +56,24 @@ fun SettingsScreen() {
             )
         }
         SectionCard(stringResource(R.string.set_stock_work)) {
-            Link(stringResource(R.string.stock_count)) { nav.navigate("count") }
-            Link(stringResource(R.string.history)) { nav.navigate("history") }
+            LinkRow(stringResource(R.string.stock_count)) { nav.navigate("count") }
+            LinkRow(stringResource(R.string.history)) { nav.navigate("history") }
         }
         SectionCard(stringResource(R.string.set_stock)) {
-            Link(stringResource(R.string.set_locations)) { nav.navigate("locations") }
-            Link(stringResource(R.string.set_units)) { nav.navigate("units") }
+            LinkRow(stringResource(R.string.set_locations)) { nav.navigate("locations") }
+            LinkRow(stringResource(R.string.set_units)) { nav.navigate("units") }
         }
         ReminderSection()
         SectionCard(stringResource(R.string.set_labels)) {
             Picker(
-                stringResource(R.string.set_printer), listOf("TSPL" to "TSPL", "ESCPOS" to "ESC/POS"),
+                stringResource(R.string.set_printer), printerTypes(),
                 settings.firstOrNull { it.key == "printer" }?.value ?: "TSPL",
                 { scope.launch { graph.db.master().putSetting(Setting("printer", it)) } },
             )
         }
         SectionCard(stringResource(R.string.set_data)) {
-            DataSection { label, click -> Link(label, onClick = click) }
-            Link(stringResource(R.string.set_check), chevron = false) { scope.launch { checkResult = withContext(Dispatchers.Default) { Reconciler.mismatches(graph.db) } } }
+            DataSection { label, click -> LinkRow(label, onClick = click) }
+            LinkRow(stringResource(R.string.set_check), chevron = false) { scope.launch { checkResult = withContext(Dispatchers.Default) { Reconciler.mismatches(graph.db) } } }
             checkResult?.let {
                 Text(if (it == 0) stringResource(R.string.check_ok) else stringResource(R.string.check_bad, it))
             }
@@ -92,7 +81,7 @@ fun SettingsScreen() {
         SectionCard(stringResource(R.string.set_about)) {
             Text(stringResource(R.string.version, BuildConfig.VERSION_NAME))
             Text(stringResource(R.string.about_offline))
-            Link(stringResource(R.string.set_licences)) { nav.navigate("licences") }
+            LinkRow(stringResource(R.string.set_licences)) { nav.navigate("licences") }
         }
     }
 }
@@ -107,7 +96,7 @@ fun LocationsScreen() {
     Page(stringResource(R.string.set_locations), onBack = { nav.popBackStack() }) {
         BigButton(stringResource(R.string.new_location), { editing = "" })
         if (locations.isNotEmpty()) SectionCard {
-            locations.forEach { location -> Link(location.name) { editing = location.id } }
+            locations.forEach { location -> LinkRow(location.name) { editing = location.id } }
         }
     }
     val open = editing?.let { id -> if (id.isEmpty()) Location("", "") else locations.firstOrNull { it.id == id } }

@@ -125,7 +125,7 @@ fun ItemScreen(itemId: String) {
             KeyValue(stringResource(R.string.status_available), amount(s.availableMicro, item.baseUnit), highlight = true)
             KeyValue(stringResource(R.string.status_held), amount(s.heldMicro, item.baseUnit))
             if (item.minMicro > 0) KeyValue(stringResource(R.string.tbl_min), amount(item.minMicro, item.baseUnit))
-            s.nextExpiry?.let { KeyValue(stringResource(R.string.tbl_next_expiry), it) }
+            s.nextExpiry?.let { KeyValue(stringResource(R.string.tbl_next_expiry), showDate(it)) }
         }
         if (rows.isNotEmpty()) {
             SectionCard(stringResource(R.string.tbl_batches)) {
@@ -135,8 +135,8 @@ fun ItemScreen(itemId: String) {
                         Text(first.batch.ifEmpty { stringResource(R.string.no_batch) }, style = MaterialTheme.typography.titleSmall)
                         Text(
                             listOf(
-                                first.receivedDate, first.supplier,
-                                first.expiryDate?.let { stringResource(R.string.exp_on, it) } ?: stringResource(R.string.exp_unknown),
+                                showDate(first.receivedDate), first.supplier,
+                                first.expiryDate?.let { stringResource(R.string.exp_on, showDate(it)) } ?: stringResource(R.string.exp_unknown),
                             ).filter { it.isNotEmpty() }.joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

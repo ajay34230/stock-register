@@ -48,6 +48,25 @@ fun keyLabel(key: String): Int? = mapOf(
 @Composable
 fun keyText(key: String): String = keyLabel(key)?.let { stringResource(it) } ?: QrPayload.visible(key)
 
+private val dateKeys = setOf(Key.RECEIVED, Key.MANUFACTURED, Key.EXPIRY)
+
+/** A label value in the user's language. Labels are untrusted: anything unexpected is shown as it was printed. */
+@Composable
+private fun valueText(key: String, value: String): String = when (key) {
+    in dateKeys -> if (isIsoDate(value)) showDate(value) else QrPayload.visible(value)
+    Key.GENERATED -> showDate(printedTime(value))
+    Key.SCOPE -> when (value) {
+        "Item" -> stringResource(R.string.kind_item)
+        "Batch" -> stringResource(R.string.kind_batch)
+        "Receipt" -> stringResource(R.string.kind_receipt)
+        "Location" -> stringResource(R.string.kind_location)
+        "Packet" -> stringResource(R.string.kind_packet)
+        "Snapshot" -> stringResource(R.string.kind_snapshot)
+        else -> QrPayload.visible(value)
+    }
+    else -> QrPayload.visible(value)
+}
+
 /** The issue or transfer form for a matched label, limited to the stock the label stands for. */
 internal fun moveRoute(type: OpType, itemId: String, label: Label): String {
     val scope = when (label.kind) {
@@ -117,16 +136,21 @@ private fun FieldTables(fields: List<Pair<String, String>>) {
     groups.forEach { (title, keys) ->
         val present = keys.filter { !map[it].isNullOrEmpty() }
         if (present.isNotEmpty()) SectionCard(stringResource(title)) {
-            present.forEach { KeyValue(keyText(it), QrPayload.visible(map.getValue(it))) }
+            present.forEach { KeyValue(keyText(it), valueText(it, map.getValue(it))) }
             val expiry = map[Key.EXPIRY]
             if (Key.EXPIRY in present && expiry != null && isIsoDate(expiry)) {
                 KeyValue(stringResource(R.string.days_left), ChronoUnit.DAYS.between(today, LocalDate.parse(expiry)).toString())
             }
         }
     }
-    val other = fields.filter { it.first !in grouped }
-    if (other.isNotEmpty()) SectionCard(stringResource(R.string.grp_other)) {
-        other.forEach { KeyValue(keyText(it.first), QrPayload.visible(it.second)) }
+    val (codes, other) = fields.filter { it.first !in grouped }.partition { it.first == Key.REFERENCE }
+    var more by rememberSaveable { mutableStateOf(false) }
+    if (other.isNotEmpty() || codes.isNotEmpty()) SectionCard(stringResource(R.string.grp_other)) {
+        other.forEach { KeyValue(keyText(it.first), valueText(it.first, it.second)) }
+        if (codes.isNotEmpty()) {
+            MoreDetails(more) { more = !more }
+            if (more) codes.forEach { KeyValue(keyText(it.first), QrPayload.visible(it.second)) }
+        }
     }
 }
 
@@ -225,12 +249,12 @@ fun ResultScreen() {
                     changes.forEach {
                         Column {
                             Text(keyText(it.key), style = MaterialTheme.typography.titleSmall)
-                            Text("${stringResource(R.string.printed)}: ${QrPayload.visible(it.printed)}")
-                            Text("${stringResource(R.string.current)}: ${it.current.ifEmpty { "—" }}", fontWeight = FontWeight.Bold)
+                            Text("${stringResource(R.string.printed)}: ${valueText(it.key, it.printed)}")
+                            Text("${stringResource(R.string.current)}: ${if (it.current.isEmpty()) "—" else valueText(it.key, it.current)}", fontWeight = FontWeight.Bold)
                         }
                     }
-                    valid[Key.GENERATED]?.let { KeyValue(stringResource(R.string.label_made), printedTime(it)) }
-                    lastEntry?.let { KeyValue(stringResource(R.string.last_entry), timeText(Instant.ofEpochMilli(it))) }
+                    valid[Key.GENERATED]?.let { KeyValue(stringResource(R.string.label_made), showDate(printedTime(it))) }
+                    lastEntry?.let { KeyValue(stringResource(R.string.last_entry), showDate(timeText(Instant.ofEpochMilli(it)))) }
                 }
             }
             if (match != null) {
@@ -273,7 +297,8 @@ fun ResultScreen() {
                     KeyValue(stringResource(R.string.status_held), amount(all - free, match.item.baseUnit))
                 }
             }
-            FieldTables(shown)
+            // The quantity now is already in the two cards above; the printed one belongs to the table.
+            FieldTables(if (live) shown.filter { it.first != Key.QUANTITY && it.first != Key.UNIT } else shown)
             if (live && match!!.rows.size > 1) {
                 SectionCard(stringResource(R.string.allocations)) {
                     match.rows.forEach {

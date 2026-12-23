@@ -76,6 +76,8 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
         }
         start = typed()
         loaded = true
+        // Nothing that was filled in earlier stays out of sight.
+        more = listOf(category, minimum, pack, notes, photo.orEmpty()).any { it.isNotEmpty() } || custom.isNotEmpty()
     }
     LaunchedEffect(seedUnit) {
         if (seeded || seedUnit.isNullOrEmpty()) return@LaunchedEffect
@@ -117,7 +119,10 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
         )
         submit.submit({ graph.master.saveItem(draft, itemId) }, { saveFailed = true }) { result ->
             when (result) {
-                is MasterResult.Failed -> error = result.error
+                is MasterResult.Failed -> {
+                    error = result.error
+                    if (result.error != MasterError.NAME_REQUIRED) more = true
+                }
                 is MasterResult.Saved -> {
                     start = typed()
                     graph.message.value = saved
@@ -136,18 +141,17 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
             Text(stringResource(R.string.duplicate_warning, duplicate))
         }
         Picker(stringResource(R.string.field_unit), units.map { it.code to it.code }, unit, { unit = it; precision = -1 }, tag = "unit")
-        Field(category, { category = it }, stringResource(R.string.field_category))
-        Field(minimum, { minimum = it }, stringResource(R.string.field_minimum), number = true)
-
-        TextButton({ more = !more }) { Text(stringResource(if (more) R.string.less_details else R.string.more_details)) }
+        MoreDetails(more) { more = !more }
         if (more) {
+            Field(category, { category = it }, stringResource(R.string.field_category), tag = "category")
+            Field(minimum, { minimum = it }, stringResource(R.string.field_minimum), number = true, tag = "minimum")
             Field(code, { code = it }, stringResource(R.string.field_code))
             Picker(
                 stringResource(R.string.field_precision),
-                listOf(-1 to "—") + (0..6).map { it to it.toString() },
+                listOf(-1 to stringResource(R.string.automatic)) + (0..6).map { it to it.toString() },
                 precision, { precision = it },
             )
-            Field(pack, { pack = it; packChecked = false }, stringResource(R.string.field_pack), number = true)
+            Field(pack, { pack = it; packChecked = false }, stringResource(R.string.pack_in, unit), number = true)
             if (pack.isNotBlank()) {
                 CheckRow(stringResource(R.string.field_pack_confirm), packChecked, { packChecked = it }, Modifier.fillMaxWidth())
             }
@@ -164,10 +168,10 @@ fun ItemForm(itemId: String?, seedName: String? = null, seedUnit: String? = null
         }
 
         ErrorText(error?.let { masterErrorText(it) } ?: if (saveFailed) stringResource(R.string.err_save) else null)
-        BigButton(stringResource(R.string.save), { save(false) }, enabled = !submit.busy, tag = "save")
-        if (itemId == null) {
-            OutlinedButton({ save(true) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !submit.busy) {
-                Text(stringResource(R.string.save_and_receive))
+        if (itemId != null) BigButton(stringResource(R.string.save), { save(false) }, enabled = !submit.busy, tag = "save") else {
+            BigButton(stringResource(R.string.save_and_receive), { save(true) }, enabled = !submit.busy, tag = "save_receive")
+            OutlinedButton({ save(false) }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("save"), enabled = !submit.busy) {
+                Text(stringResource(R.string.save_only))
             }
         }
     }
