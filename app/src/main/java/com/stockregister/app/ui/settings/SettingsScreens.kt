@@ -51,7 +51,7 @@ fun SettingsScreen() {
     var checkResult by remember { mutableStateOf<Int?>(null) }
 
     Page(stringResource(R.string.settings)) {
-        SectionCard(stringResource(R.string.set_general), Modifier.outlined()) {
+        SectionCard(stringResource(R.string.set_general)) {
             Picker(
                 stringResource(R.string.set_language),
                 listOf("" to stringResource(R.string.lang_system), "en" to "English", "hi" to "हिन्दी"),
@@ -66,30 +66,30 @@ fun SettingsScreen() {
                 { scope.launch { graph.db.master().putSetting(Setting("theme", it)) } },
             )
         }
-        SectionCard(stringResource(R.string.set_stock_work), Modifier.outlined()) {
+        SectionCard(stringResource(R.string.set_stock_work)) {
             Link(stringResource(R.string.stock_count)) { nav.navigate("count") }
             Link(stringResource(R.string.history)) { nav.navigate("history") }
         }
-        SectionCard(stringResource(R.string.set_stock), Modifier.outlined()) {
+        SectionCard(stringResource(R.string.set_stock)) {
             Link(stringResource(R.string.set_locations)) { nav.navigate("locations") }
             Link(stringResource(R.string.set_units)) { nav.navigate("units") }
         }
         ReminderSection()
-        SectionCard(stringResource(R.string.set_labels), Modifier.outlined()) {
+        SectionCard(stringResource(R.string.set_labels)) {
             Picker(
                 stringResource(R.string.set_printer), listOf("TSPL" to "TSPL", "ESCPOS" to "ESC/POS"),
                 settings.firstOrNull { it.key == "printer" }?.value ?: "TSPL",
                 { scope.launch { graph.db.master().putSetting(Setting("printer", it)) } },
             )
         }
-        SectionCard(stringResource(R.string.set_data), Modifier.outlined()) {
+        SectionCard(stringResource(R.string.set_data)) {
             DataSection { label, click -> Link(label, onClick = click) }
             Link(stringResource(R.string.set_check), chevron = false) { scope.launch { checkResult = withContext(Dispatchers.Default) { Reconciler.mismatches(graph.db) } } }
             checkResult?.let {
                 Text(if (it == 0) stringResource(R.string.check_ok) else stringResource(R.string.check_bad, it))
             }
         }
-        SectionCard(stringResource(R.string.set_about), Modifier.outlined()) {
+        SectionCard(stringResource(R.string.set_about)) {
             Text(stringResource(R.string.version, BuildConfig.VERSION_NAME))
             Text(stringResource(R.string.about_offline))
             Link(stringResource(R.string.set_licences)) { nav.navigate("licences") }
@@ -106,7 +106,7 @@ fun LocationsScreen() {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     Page(stringResource(R.string.set_locations), onBack = { nav.popBackStack() }) {
         BigButton(stringResource(R.string.new_location), { editing = "" })
-        if (locations.isNotEmpty()) SectionCard(modifier = Modifier.outlined()) {
+        if (locations.isNotEmpty()) SectionCard {
             locations.forEach { location -> Link(location.name) { editing = location.id } }
         }
     }
@@ -135,7 +135,7 @@ fun UnitsScreen() {
                 }
             }
         })
-        if (units.isNotEmpty()) SectionCard(modifier = Modifier.outlined()) {
+        if (units.isNotEmpty()) SectionCard {
             units.forEach { KeyValue(it.code, stringResource(if (it.allowsDecimal) R.string.unit_with_decimals else R.string.unit_whole)) }
         }
     }

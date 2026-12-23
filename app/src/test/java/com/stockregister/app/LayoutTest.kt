@@ -87,7 +87,7 @@ class LayoutTest {
         rule.waitUntilAtLeastOneExists(hasTestTag("stat_LOW"), 10_000); shot("$name-home")
         wordsFit("stat_ALL", "stat_LOW", "stat_ZERO",
             "stat_EXPIRING", "stat_EXPIRED", "stat_received", "stat_issued", "quick_receive", "quick_issue", "quick_add")
-        if (name != "large-text") wordsFit("tab_home", "tab_inventory", "tab_scan", "tab_qr", "tab_reports", "tab_settings")
+        wordsFit("tab_home", "tab_inventory", "tab_scan", "tab_qr", "tab_reports", "tab_settings")
         sameHeight("stat_LOW", "stat_ZERO"); sameHeight("stat_EXPIRING", "stat_EXPIRED"); sameHeight("stat_received", "stat_issued")
         rule.onNodeWithTag("quick_add").performScrollTo(); shot("$name-home-end")
         open("tab_inventory", "item_Basmati Rice Premium Long Grain"); shot("$name-inventory")

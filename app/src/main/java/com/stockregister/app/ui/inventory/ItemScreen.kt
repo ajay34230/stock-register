@@ -26,7 +26,6 @@ import com.stockregister.app.data.StockStatus
 import com.stockregister.app.sys.Photos
 import com.stockregister.app.ui.*
 import com.stockregister.app.ui.components.*
-import com.stockregister.app.ui.theme.outlined
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -105,7 +104,7 @@ fun ItemScreen(itemId: String) {
         if (s == null) return@Page
         val item = s.item
         Photo(item.photo, Modifier.fillMaxWidth().height(180.dp))
-        SectionCard(modifier = Modifier.outlined()) {
+        SectionCard {
             Text(item.name, Modifier.testTag("item_name"), style = MaterialTheme.typography.titleLarge)
             Text(item.code, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(amount(s.availableMicro, item.baseUnit), style = MaterialTheme.typography.displaySmall,
@@ -122,14 +121,14 @@ fun ItemScreen(itemId: String) {
             { FilledTonalButton({ nav.navigate("move/ISSUE/$itemId") }, it.testTag("issue"), contentPadding = TightButton) { Text(stringResource(R.string.issue), textAlign = TextAlign.Center) } },
             { OutlinedButton({ nav.navigate("move/TRANSFER/$itemId") }, it.testTag("transfer"), contentPadding = TightButton) { Text(stringResource(R.string.transfer), textAlign = TextAlign.Center) } },
         )
-        SectionCard(stringResource(R.string.tbl_stock), Modifier.outlined()) {
+        SectionCard(stringResource(R.string.tbl_stock)) {
             KeyValue(stringResource(R.string.status_available), amount(s.availableMicro, item.baseUnit), highlight = true)
             KeyValue(stringResource(R.string.status_held), amount(s.heldMicro, item.baseUnit))
             if (item.minMicro > 0) KeyValue(stringResource(R.string.tbl_min), amount(item.minMicro, item.baseUnit))
             s.nextExpiry?.let { KeyValue(stringResource(R.string.tbl_next_expiry), it) }
         }
         if (rows.isNotEmpty()) {
-            SectionCard(stringResource(R.string.tbl_batches), Modifier.outlined()) {
+            SectionCard(stringResource(R.string.tbl_batches)) {
                 rows.groupBy { it.balance.receiptId }.values.forEach { receipt ->
                     val first = receipt.first()
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -160,7 +159,7 @@ fun ItemScreen(itemId: String) {
         }
         val custom = readCustom(item.customJson)
         if (item.category.isNotEmpty() || item.notes.isNotEmpty() || custom.isNotEmpty() || item.packMicro != null) {
-            SectionCard(stringResource(R.string.tbl_details), Modifier.outlined()) {
+            SectionCard(stringResource(R.string.tbl_details)) {
                 if (item.category.isNotEmpty()) KeyValue(stringResource(R.string.field_category), item.category)
                 item.packMicro?.let { KeyValue(stringResource(R.string.field_pack), "${Qty.format(it)} ${item.baseUnit}") }
                 custom.forEach { (k, v) -> KeyValue(k, v) }

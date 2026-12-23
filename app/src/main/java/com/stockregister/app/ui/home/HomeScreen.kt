@@ -63,7 +63,7 @@ fun HomeScreen() {
     Page(stringResource(R.string.app_name)) {
         val list = items ?: return@Page Empty(stringResource(R.string.loading))
         if (list.isEmpty()) {
-            SectionCard(stringResource(R.string.home_welcome), Modifier.outlined()) {
+            SectionCard(stringResource(R.string.home_welcome)) {
                 Text(stringResource(R.string.home_welcome_text))
                 BigButton(stringResource(R.string.add_item), { nav.navigate("itemForm") }, tag = "add_item")
                 OutlinedButton({ nav.openTab(Tab.SCAN) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.scan)) }
@@ -71,6 +71,11 @@ fun HomeScreen() {
             }
             return@Page
         }
+        ButtonRow(
+            { Button({ nav.navigate("receive") }, it.testTag("quick_receive"), contentPadding = TightButton) { ButtonText(R.string.receive) } },
+            { FilledTonalButton({ choosing = true }, it.testTag("quick_issue"), contentPadding = TightButton) { ButtonText(R.string.issue) } },
+            { OutlinedButton({ nav.navigate("itemForm") }, it.testTag("quick_add"), contentPadding = TightButton) { ButtonText(R.string.add_item) } },
+        )
         Stat(stringResource(R.string.home_items), list.size, painterResource(R.drawable.ic_inventory), MaterialTheme.colorScheme.primary,
             Modifier.fillMaxWidth().testTag("stat_ALL")) { openList("ALL") }
         TileRow({ status(Status.LOW, list.count { it.isLow }, it) }, { status(Status.ZERO, list.count { it.isZero }, it) })
@@ -88,15 +93,8 @@ fun HomeScreen() {
                     it.testTag("stat_issued")) { nav.navigate("history?type=ISSUE") }
             },
         )
-        SectionCard(stringResource(R.string.home_quantities), Modifier.outlined()) {
+        SectionCard(stringResource(R.string.home_quantities)) {
             unitTotals(list).forEach { (unit, total) -> KeyValue(unit, amount(total, unit), highlight = true) }
-        }
-        SectionCard(stringResource(R.string.home_quick), Modifier.outlined()) {
-            ButtonRow(
-                { Button({ nav.navigate("receive") }, it.testTag("quick_receive"), contentPadding = TightButton) { ButtonText(R.string.receive) } },
-                { FilledTonalButton({ choosing = true }, it.testTag("quick_issue"), contentPadding = TightButton) { ButtonText(R.string.issue) } },
-                { OutlinedButton({ nav.navigate("itemForm") }, it.testTag("quick_add"), contentPadding = TightButton) { ButtonText(R.string.add_item) } },
-            )
         }
     }
     if (choosing) ItemChooser({ choosing = false }) { choosing = false; nav.navigate("move/ISSUE/${it.id}") }

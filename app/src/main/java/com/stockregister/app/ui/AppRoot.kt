@@ -119,7 +119,7 @@ fun AppRoot(graph: AppGraph, onNavReady: (NavHostController) -> Unit = {}) {
                 NavigationBar {
                     // Six labels cannot grow without limit; the full name is still read aloud.
                     val density = LocalDensity.current
-                    val labels = Density(density.density, density.fontScale.coerceAtMost(1.15f))
+                    val labels = Density(density.density, density.fontScale.coerceAtMost(1f))
                     Tab.entries.forEach { tab ->
                         val name = stringResource(tab.label)
                         NavigationBarItem(
@@ -131,7 +131,7 @@ fun AppRoot(graph: AppGraph, onNavReady: (NavHostController) -> Unit = {}) {
                                 CompositionLocalProvider(LocalDensity provides labels) {
                                     Text(
                                         name, Modifier.semantics { contentDescription = name }, maxLines = 1, softWrap = false,
-                                        overflow = TextOverflow.Ellipsis, fontSize = 11.sp, textAlign = TextAlign.Center,
+                                        overflow = TextOverflow.Ellipsis, fontSize = 11.sp, letterSpacing = 0.sp, textAlign = TextAlign.Center,
                                     )
                                 }
                             },

@@ -98,7 +98,7 @@ fun DataSection(link: @Composable (String, () -> Unit) -> Unit) {
     }
 
     link(stringResource(R.string.set_backup)) { backupTo.launch("stock-backup-${graph.today()}.zip") }
-    Text(stringResource(R.string.backup_note), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.backup_note), style = MaterialTheme.typography.bodySmall)
     link(stringResource(R.string.set_restore)) { restoreFrom.launch(arrayOf("application/zip", "application/octet-stream")) }
     link(stringResource(R.string.set_import)) { nav.navigate("import") }
     link(stringResource(R.string.set_template)) { templateTo.launch("stock-template.xlsx") }

@@ -1,12 +1,10 @@
 package com.stockregister.app.ui.theme
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
@@ -39,9 +37,6 @@ private val AppShapes = Shapes(
 /** Thin edge that keeps cards apart from the page in light and dark. */
 @Composable
 fun cardBorder() = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
-
-@Composable
-fun Modifier.outlined(): Modifier = border(cardBorder(), MaterialTheme.shapes.medium)
 
 /** Fixed palette (no dynamic colour) so stock status colours stay recognisable. */
 @Composable
