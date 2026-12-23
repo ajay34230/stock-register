@@ -5,6 +5,12 @@ import com.stockregister.app.core.*
 import com.stockregister.app.data.*
 import java.util.UUID
 
+sealed interface AddResult {
+    data class Added(val itemId: String) : AddResult
+    data class BadItem(val error: MasterError) : AddResult
+    data class BadStock(val error: StockError) : AddResult
+}
+
 /** The only writer of the ledger and of balances. Every post is one database transaction. */
 class StockService(private val db: AppDatabase, private val clock: AppClock = AppClock.System) {
     private val dao get() = db.stock()
@@ -20,6 +26,26 @@ class StockService(private val db: AppDatabase, private val clock: AppClock = Ap
     }
 
     suspend fun receive(opId: String, request: ReceiveRequest): PostResult = post(opId) { receiveInside(opId, request) }
+
+    /**
+     * Creates an item together with its first stock, or neither. [request] is given the new item's id.
+     * [opId] makes a repeated save harmless.
+     */
+    suspend fun addItem(opId: String, master: MasterRepository, draft: ItemDraft, request: (String) -> ReceiveRequest): AddResult = try {
+        db.withTransaction {
+            val earlier = dao.movements(opId).firstOrNull()
+            if (earlier != null) return@withTransaction AddResult.Added(earlier.itemId)
+            when (val saved = master.saveItem(draft)) {
+                is MasterResult.Failed -> AddResult.BadItem(saved.error)
+                is MasterResult.Saved -> {
+                    receiveInside(opId, request(saved.id))
+                    AddResult.Added(saved.id)
+                }
+            }
+        }
+    } catch (e: Abort) {
+        AddResult.BadStock((e.result as PostResult.Rejected).error)
+    }
 
     /** For the spreadsheet import, inside its transaction. A rejection is returned; the caller must then roll back. */
     suspend fun receiveForImport(opId: String, r: ReceiveRequest): PostResult = try {

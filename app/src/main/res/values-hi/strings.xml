@@ -85,7 +85,6 @@
     <string name="custom_name">जानकारी का नाम</string>
     <string name="custom_value">क्या लिखना है</string>
     <string name="duplicate_warning">सूची में पहले से है: %1$s। अलग वस्तु होने पर ही सहेजें।</string>
-    <string name="save_and_receive">सहेजें और माल जोड़ें</string>
     <string name="field_quantity">मात्रा</string>
     <string name="field_received">प्राप्ति तिथि</string>
     <string name="field_expiry">समाप्ति तिथि</string>
@@ -445,7 +444,6 @@
     <string name="receive_similar">इस वस्तु में प्राप्त करें</string>
     <string name="receive_similar_note">मुद्रित मात्रा अपने आप नहीं भरी जाती। स्टॉक गिनकर खुद लिखें।</string>
     <string name="imp_rows">Opening Stock की पंक्तियाँ: %1$s</string>
-    <string name="save_only">केवल सहेजें</string>
     <string name="printer_label">लेबल प्रिंटर (TSPL)</string>
     <string name="printer_slip">बिल प्रिंटर (ESC/POS)</string>
     <string name="kind_item">पूरी वस्तु</string>
@@ -489,4 +487,7 @@
     <string name="count_found_title">यह किस बार आए माल का है?</string>
     <string name="count_found_elsewhere">यहाँ दर्ज है: %1$s। अगर माल केवल यहाँ लाया गया है, तो स्थानांतरण करें।</string>
     <string name="count_found_new">इस सूची में नहीं, या ID वाले पैकेट हैं? इसे नए माल की तरह प्राप्त करें।</string>
+    <string name="unit_nos">Nos (संख्या)</string>
+    <string name="unit_kg">kg (किलोग्राम)</string>
+    <string name="unit_l">L (लीटर)</string>
 </resources>

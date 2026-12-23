@@ -12,10 +12,11 @@ To change the language, open **Settings** and use **Language**.
 ### Add an item
 
 1. In **Inventory**, tap the + sign at the top. On first use, tap **Add item** on the **Home** page.
-2. Type the **Item name** and choose the **Unit**. The unit cannot be changed after the first stock entry.
-3. For a low stock warning, tap **More details** and fill in **Warn me when stock falls to**.
-4. If the item comes in packets or boxes, tap **More details**. Fill in **In one packet** or **In one box** and tick **I have checked these sizes**. You can then receive and issue in that unit.
-5. Tap **Save and add stock** to enter the first quantity now, or **Save only**.
+2. Type the **Item name** and **Category**, and choose the **Unit**: kg, L (litre), Nos (number) or another. The unit cannot be changed after the first stock entry.
+3. Type the **Quantity** you have now, **Received on** and **Expiry date**. If you have no stock yet, leave the quantity empty.
+4. For a low stock warning, fill in **Alert when stock falls to**. Write anything else in **Remarks**.
+5. If the item comes in packets or boxes, tap **More details**. Fill in **In one packet** or **In one box** and tick **I have checked these sizes**. You can then receive and issue in that unit.
+6. Tap **Save**. The item and its first stock are saved together.
 
 ### Receive stock
 

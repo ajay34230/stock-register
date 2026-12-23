@@ -2,7 +2,8 @@
 
 ## Read this first
 
-- The APK supplied with this project is a **debug APK for testing**. It is signed with a debug key and is not a production release.
+- Version 1.0.0 is signed with the owner's release key. Its certificate SHA-256 is `68316b48b6b349df3e789446f57ec867e8ba7b7a63537b4b67c1c3ae3bd4bc89`. Sign every update with that same key. Skip step 1 if you have it, and use its file name, alias and password in step 3.
+- A debug APK is only for testing. It is signed with a debug key.
 - The build settings give the two versions different IDs:
 
 | Version | App ID | Name on the phone |

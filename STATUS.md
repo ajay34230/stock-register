@@ -2,11 +2,11 @@
 
 **XV Inventory 1.0.0.** Planning and development are finished, and the fixes from the audit are merged.
 
-**Last checks**: 140 tests, 0 failures, 0 errors; lint 0 errors, 51 warnings, 3 hints. All tests run on a computer. **The app has not been checked on a phone, with a camera or with a printer.**
+**Last checks**: 141 tests, 0 failures, 0 errors; lint 0 errors, 51 warnings, 3 hints. All tests run on a computer. **The app has not been checked on a phone, with a camera or with a printer.**
 
 ## What remains
 
-1. **Release key:** the owner must create a signing key and build the signed APK. Steps: [docs/RELEASE.md](docs/RELEASE.md). Until then only a debug APK exists.
+1. **Release key:** version 1.0.0 is signed with the owner's key (certificate SHA-256 `68316b48b6b349df3e789446f57ec867e8ba7b7a63537b4b67c1c3ae3bd4bc89`). The owner holds the key file and password; they are not in this repository. Every update needs the same key. Steps: [docs/RELEASE.md](docs/RELEASE.md).
 2. **Phone check:** install, camera scanning, picture from the gallery, file saving, sharing, notifications, restart after a restore, and TalkBack.
 3. **Printer check:** size and sharpness on paper, and Bluetooth printing with a TSPL and an ESC/POS printer.
 4. **Hindi review** by a native reader.

@@ -236,7 +236,7 @@ class UiTest {
     /** A form made from a scanned label starts with a name and unit the user did not type. */
     @Test fun seededItemFormClosesWithoutAsking() {
         startAt("itemForm?name=Rice&unit=kg")
-        await(hasTestTag("unit") and hasText("kg"))
+        await(hasTestTag("unit") and hasText("kg (kilogram)"))
         back()
         rule.onNodeWithTag("discard").assertDoesNotExist()
         await(hasTestTag("add_item"))

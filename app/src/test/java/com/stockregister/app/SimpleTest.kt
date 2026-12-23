@@ -164,13 +164,21 @@ class SimpleTest {
         rule.onNodeWithTag("reference").assertExists()
     }
 
-    @Test fun newItemAsksOnlyNameAndUnitAndLeadsToItsFirstStock() {
+    @Test fun newItemAndItsFirstStockAreSavedTogether() {
         start(); go("itemForm"); await("name")
-        rule.onNodeWithTag("minimum").assertDoesNotExist()
+        listOf("category", "unit", "quantity", "minimum", "remarks").forEach { rule.onNodeWithTag(it).assertExists() }
         rule.onNodeWithTag("name").performTextReplacement("Tea")
-        shot("21-new-item")
-        tap("save_receive"); await("quantity")
-        rule.onNodeWithText("Tea").assertExists()
+        rule.onNodeWithTag("category").performTextReplacement("Grocery")
+        rule.onNodeWithTag("quantity").performScrollTo().performTextReplacement("many")
+        tap("save"); await("error")
+        rule.onNodeWithTag("quantity").performScrollTo().performTextReplacement("12")
+        rule.onNodeWithTag("minimum").performScrollTo().performTextReplacement("3")
+        rule.onNodeWithTag("remarks").performScrollTo().performTextReplacement("Top shelf")
+        rule.onNodeWithTag("name").performScrollTo(); shot("21-new-item")
+        tap("save"); await("available")
+        val item = runBlocking { f.db.items().all().single() }
+        assertEquals(listOf("Tea", "Grocery", "Top shelf"), listOf(item.name, item.category, item.notes))
+        assertEquals(f.q("3"), item.minMicro); assertEquals(f.q("12"), f.total(item.id))
     }
 
     @Test fun editingAnItemShowsWhatWasFilledIn() {
@@ -179,7 +187,7 @@ class SimpleTest {
         rule.waitUntilAtLeastOneExists(hasTestTag("minimum") and hasText("30"), 10_000)
         go("itemForm?id=$plain")
         rule.waitUntilAtLeastOneExists(hasTestTag("name") and hasText("Tea"), 10_000)
-        rule.onNodeWithTag("minimum").assertDoesNotExist()
+        rule.onNodeWithTag("box").assertDoesNotExist()
     }
 
     @Test fun reportFilesAreSavedOrSharedFromOneButtonEach() {
@@ -219,7 +227,7 @@ class SimpleTest {
         val op = runBlocking { f.db.stock().ledgerPart(Long.MAX_VALUE, "", "9999-12-31", item, "", "", "", com.stockregister.app.data.OpType.entries.toSet(), 1).single().movement.opId }
         val count = runBlocking { f.counts.start(rack) }
         start(dark)
-        go("itemForm"); await("save_receive"); shot("$name-item-new")
+        go("itemForm"); await("quantity"); shot("$name-item-new")
         go("itemForm?id=$item"); await("minimum"); shot("$name-item-edit")
         go("receive?item=$item"); await("quantity"); shot("$name-receive")
         go("move/ISSUE/$item"); await("quantity")

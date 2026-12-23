@@ -165,6 +165,19 @@ class StockTest {
         checkLedger()
     }
 
+    @Test fun anItemIsNeverLeftWithoutItsRefusedFirstStock() = runBlocking {
+        val op = f.id(); val draft = ItemDraft("Eggs", baseUnit = "Nos")
+        suspend fun add(quantity: String) = f.stock.addItem(op, f.master, draft) { ReceiveRequest(it, f.q(quantity), "Nos", UNASSIGNED_LOCATION_ID, "2026-12-22") }
+        assertEquals(AddResult.BadStock(StockError.TooPrecise), add("1.5"))
+        assertEquals("nothing is kept", 0, f.db.items().all().size)
+        val added = add("6") as AddResult.Added
+        assertEquals("a second tap adds nothing", added, add("6"))
+        assertEquals(1, f.db.items().all().size); assertEquals(f.q("6"), f.total(added.itemId))
+        assertEquals(AddResult.BadItem(MasterError.NAME_REQUIRED),
+            f.stock.addItem(f.id(), f.master, draft.copy(name = " ")) { error("not asked") })
+        checkLedger()
+    }
+
     @Test fun reversalCannotBreakLaterStock() = runBlocking {
         val item = f.item()
         val op = f.id()

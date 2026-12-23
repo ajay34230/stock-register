@@ -71,12 +71,12 @@
     <string name="field_name">Item name</string>
     <string name="field_unit">Unit</string>
     <string name="field_category">Category</string>
-    <string name="field_minimum">Warn me when stock falls to</string>
+    <string name="field_minimum">Alert when stock falls to</string>
     <string name="field_code">Item code (optional)</string>
     <string name="field_precision">Decimal places</string>
     <string name="field_pack">In one packet</string>
     <string name="field_pack_confirm">I have checked these sizes</string>
-    <string name="field_notes">Notes</string>
+    <string name="field_notes">Remarks</string>
     <string name="photo_add">Add photo</string>
     <string name="photo_change">Change photo</string>
     <string name="photo_remove">Remove photo</string>
@@ -85,7 +85,6 @@
     <string name="custom_name">Field name</string>
     <string name="custom_value">Value</string>
     <string name="duplicate_warning">Already in the list: %1$s. Save only if this is a different item.</string>
-    <string name="save_and_receive">Save and add stock</string>
     <string name="field_quantity">Quantity</string>
     <string name="field_received">Received on</string>
     <string name="field_expiry">Expiry date</string>
@@ -445,7 +444,6 @@
     <string name="receive_similar">Receive into this item</string>
     <string name="receive_similar_note">The printed quantity is not copied. Count the stock and enter it yourself.</string>
     <string name="imp_rows">Opening Stock rows: %1$s</string>
-    <string name="save_only">Save only</string>
     <string name="printer_label">Label printer (TSPL)</string>
     <string name="printer_slip">Bill printer (ESC/POS)</string>
     <string name="kind_item">Whole item</string>
@@ -489,4 +487,7 @@
     <string name="count_found_title">Which delivery is it from?</string>
     <string name="count_found_elsewhere">Recorded at: %1$s. If it was only moved here, use Transfer instead.</string>
     <string name="count_found_new">Not in this list, or in packets with IDs? Receive it as new stock.</string>
+    <string name="unit_nos">Nos (number)</string>
+    <string name="unit_kg">kg (kilogram)</string>
+    <string name="unit_l">L (litre)</string>
 </resources>

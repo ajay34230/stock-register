@@ -36,7 +36,7 @@ In `ui/components/Components.kt`: `Page, SectionCard, KeyValue, Badges, Field, D
 
 ## Walk-throughs
 
-1. Receive a new packet: Home → Add item (name, unit, Save and add stock) → quantity → Confirm. Optional fields stay collapsed.
+1. Receive a new packet: Home → Add item (name, category, unit, quantity, dates, alert level, remarks) → Save. Optional fields stay collapsed.
 2. Issue: Scan → Issue → quantity → see split → Confirm → message "Issue: 5 kg – done".
 3. Manual QR: QR Maker → Enter manually → name, quantity, unit → preview → Share or Print. Inventory stays empty.
 
