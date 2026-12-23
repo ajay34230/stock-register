@@ -4,12 +4,15 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.stockregister.app.ui.AppRoot
+import com.stockregister.app.ui.inventory.nameKey
 import com.stockregister.app.ui.theme.StockTheme
 import com.stockregister.app.data.UNASSIGNED_LOCATION_ID
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -192,5 +195,95 @@ class UiTest {
         rule.onNodeWithTag("count").performTextReplacement("24x")
         rule.waitUntil(10_000) { counted() == null }
         shot("16-count")
+    }
+
+    private fun startAt(route: String): StateRestorationTester {
+        lateinit var nav: androidx.navigation.NavHostController
+        val restoration = StateRestorationTester(rule)
+        restoration.setContent { StockTheme(false) { AppRoot(graph) { nav = it } } }
+        rule.waitForIdle()
+        rule.runOnUiThread { nav.navigate(route) }
+        rule.waitForIdle()
+        return restoration
+    }
+
+    private fun back() {
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitForIdle()
+    }
+
+    @Test fun itemFormKeepsTypedTextWhenThePhoneIsTurnedAndAsksBeforeLeaving() {
+        val restoration = startAt("itemForm")
+        type("name", "Basmati Rice")
+        restoration.emulateSavedInstanceStateRestore()
+        await(hasTestTag("name") and hasText("Basmati Rice"))
+        back()
+        await(hasTestTag("discard"))
+        rule.onNodeWithTag("discard").performClick()
+        await(hasTestTag("stat_ALL") or hasTestTag("add_item"))
+    }
+
+    @Test fun unchangedItemFormClosesWithoutAsking() {
+        val item = f.item("Basmati Rice", "kg", pack = "2.5", min = "30")
+        startAt("itemForm?id=$item")
+        await(hasTestTag("name") and hasText("Basmati Rice"))
+        type("name", "Rice"); type("name", "Basmati Rice")
+        back()
+        rule.onNodeWithTag("discard").assertDoesNotExist()
+        await(hasTestTag("stat_ALL"))
+    }
+
+    /** A form made from a scanned label starts with a name and unit the user did not type. */
+    @Test fun seededItemFormClosesWithoutAsking() {
+        startAt("itemForm?name=Rice&unit=kg")
+        await(hasTestTag("unit") and hasText("kg"))
+        back()
+        rule.onNodeWithTag("discard").assertDoesNotExist()
+        await(hasTestTag("add_item"))
+    }
+
+    @Test fun similarNameWarnsButStillSaves() {
+        f.item("Basmati Rice")
+        startAt("itemForm")
+        type("name", "basmati-RICE")
+        await(hasTestTag("duplicate"))
+        tap("save")
+        await(hasTestTag("available"))
+        assertEquals(2, kotlinx.coroutines.runBlocking { f.db.items().all().size })
+    }
+
+    @Test fun nameKeyIgnoresOnlyCaseSpacesAndPunctuation() {
+        assertEquals(nameKey("Basmati Rice"), nameKey(" basmati-rice. "))
+        assertEquals(nameKey("सरसों का तेल"), nameKey("सरसों-का तेल"))
+        assertNotEquals(nameKey("काली"), nameKey("कल"))
+        assertNotEquals(nameKey("Bolt 1.5"), nameKey("Bolt 15"))
+    }
+
+    @Test fun unitNameSurvivesTurningThePhone() {
+        val restoration = startAt("units")
+        type("unit_code", "Bundle"); tap("unit_decimals")
+        restoration.emulateSavedInstanceStateRestore()
+        await(hasTestTag("unit_code") and hasText("Bundle"))
+        rule.onNodeWithTag("unit_decimals").assertIsOn()
+        shot("18-units")
+    }
+
+    @Test fun emptyRegisterOffersTheFirstItemAndASearchWithoutResultDoesNot() {
+        start()
+        tap("tab_inventory"); await(hasTestTag("add_first")); shot("19-inventory-empty")
+        f.item("Tea Leaves")
+        await(hasTestTag("item_Tea Leaves"))
+        type("search", "zzz")
+        await(hasText("No items match."))
+        rule.onNodeWithTag("add_first").assertDoesNotExist()
+        tap("clear_filters"); await(hasTestTag("item_Tea Leaves"))
+    }
+
+    @Test fun itemMenuOpensLabelChoices() {
+        val item = f.item("Basmati Rice")
+        startAt("item/$item")
+        tap("more")
+        rule.onNodeWithText("Print label").performClick()
+        await(hasText("What is this label for?"))
     }
 }
