@@ -9,6 +9,7 @@ import androidx.core.content.res.ResourcesCompat
 import com.stockregister.app.R
 import com.stockregister.app.qr.QrCodec
 import kotlin.math.floor
+import kotlin.math.sqrt
 
 enum class Density { OK, DENSE, TOO_DENSE }
 
@@ -19,12 +20,17 @@ data class RenderReport(val moduleMm: Float, val density: Density, val clipped: 
  * code serves PNG (dots) and PDF (points).
  */
 class LabelRenderer(private val context: Context) {
+    companion object {
+        const val PREVIEW_PIXELS = 2_000_000
+        const val MAX_PIXELS = 16_000_000
+    }
+
     private val regularFace by lazy { typeface(false) }
     private val boldFace by lazy { typeface(true) }
 
-    /** Copies of one label share a payload, so the last few codes are kept. */
-    private val codes = object : LinkedHashMap<String, com.stockregister.app.qr.QrMatrix>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, com.stockregister.app.qr.QrMatrix>?) = size > 8
+    /** Copies of one label share a payload and a page is drawn in strips, so the last pages' codes are kept. */
+    private val codes = object : LinkedHashMap<String, com.stockregister.app.qr.QrMatrix>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, com.stockregister.app.qr.QrMatrix>?) = size > 256
     }
     private fun code(payload: String) = synchronized(codes) { codes.getOrPut(payload) { QrCodec.encode(payload) } }
 
@@ -125,8 +131,9 @@ class LabelRenderer(private val context: Context) {
         return RenderReport(moduleMm, density, clipped)
     }
 
-    fun bitmap(spec: LabelSpec, dpi: Int = 300): Pair<Bitmap, RenderReport> {
-        val perMm = dpi / 25.4f
+    /** Big labels are drawn at a lower resolution, so the picture never has more than [maxPixels]. */
+    fun bitmap(spec: LabelSpec, dpi: Int = 300, maxPixels: Int = MAX_PIXELS): Pair<Bitmap, RenderReport> {
+        val perMm = minOf(dpi / 25.4f, sqrt(maxPixels / (spec.widthMm * spec.heightMm)))
         val bitmap = Bitmap.createBitmap((spec.widthMm * perMm).toInt(), (spec.heightMm * perMm).toInt(), Bitmap.Config.ARGB_8888)
         val report = draw(Canvas(bitmap), spec, perMm)
         return bitmap to report

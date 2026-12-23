@@ -30,7 +30,7 @@ enum class Paper(val label: String, val widthMm: Float, val heightMm: Float) {
 
     companion object {
         const val MIN_MM = 20f
-        const val MAX_MM = 420f
+        const val MAX_MM = 1189f
     }
 }
 
@@ -39,6 +39,10 @@ data class Placement(val page: Int, val xMm: Float, val yMm: Float)
 object SheetLayout {
     fun columns(label: LabelSpec, sheet: SheetSpec): Int = fit(sheet.page?.first, label.widthMm, sheet)
     fun rows(label: LabelSpec, sheet: SheetSpec): Int = fit(sheet.page?.second, label.heightMm, sheet)
+
+    /** Labels on one page, 0 when not even one fits. */
+    fun perPage(widthMm: Float, heightMm: Float, sheet: SheetSpec): Int =
+        fit(sheet.page?.first, widthMm, sheet) * fit(sheet.page?.second, heightMm, sheet)
 
     private fun fit(page: Float?, size: Float, sheet: SheetSpec): Int {
         if (page == null) return 1
@@ -63,6 +67,13 @@ object SheetLayout {
                 sheet.marginMm + (cell / cols) * (label.heightMm + sheet.gapMm),
             )
         }
+    }
+
+    /** Pages needed for [count] labels, without placing each one; 0 when the label does not fit. */
+    fun pages(label: LabelSpec, sheet: SheetSpec, count: Int): Int {
+        val perPage = perPage(label.widthMm, label.heightMm, sheet)
+        if (sheet.page == null || perPage == 0) return if (perPage == 0) 0 else count
+        return (sheet.startPosition.coerceIn(0, perPage - 1) + count + perPage - 1) / perPage
     }
 
     fun pages(placements: List<Placement>) = (placements.maxOfOrNull { it.page } ?: -1) + 1

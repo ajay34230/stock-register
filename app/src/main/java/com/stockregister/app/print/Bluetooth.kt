@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
 import androidx.core.content.ContextCompat
+import com.stockregister.app.qr.QrCodec
 import java.util.UUID
 
 data class PairedPrinter(val name: String, val address: String)
@@ -29,14 +30,30 @@ object BluetoothPrinter {
 
     /** Blocking; call off the main thread. Throws IOException when the printer cannot be reached. */
     @SuppressLint("MissingPermission")
-    fun send(context: Context, address: String, data: ByteArray) {
+    fun send(context: Context, address: String, data: Sequence<ByteArray>) {
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: throw java.io.IOException("No Bluetooth")
         adapter.getRemoteDevice(address).createRfcommSocketToServiceRecord(SERIAL).use { socket ->
             socket.connect()
-            socket.outputStream.write(data)
+            data.forEach { socket.outputStream.write(it) }
             socket.outputStream.flush()
             Thread.sleep(500)
         }
+    }
+
+    const val DPI = 203
+    /** Wider or longer than any label printer takes; also keeps the picture small enough for memory. */
+    const val MAX_WIDTH_MM = 216f
+    const val MAX_HEIGHT_MM = 600f
+
+    /** The dots a printer gets for one label, or null when a reader could not read them back. */
+    fun checkedRaster(renderer: LabelRenderer, label: LabelSpec): Raster? {
+        if (label.widthMm > MAX_WIDTH_MM || label.heightMm > MAX_HEIGHT_MM) return null
+        val (bitmap, report) = renderer.bitmap(label, DPI)
+        val raster = raster(bitmap)
+        bitmap.recycle()
+        val pixels = IntArray(raster.width * raster.height) { if (raster[it % raster.width, it / raster.width]) Color.BLACK else Color.WHITE }
+        val readable = report.density != Density.TOO_DENSE && QrCodec.decode(pixels, raster.width, raster.height) == label.payload
+        return raster.takeIf { readable }
     }
 
     fun raster(bitmap: Bitmap): Raster {
