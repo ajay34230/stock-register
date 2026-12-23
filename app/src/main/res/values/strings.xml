@@ -432,4 +432,10 @@
     <string name="balance_at">After: %1$s</string>
     <string name="search_items">Search items</string>
     <string name="imp_no_sheet">Sheet not found: %1$s. This file has: %2$s. Use the blank Excel template.</string>
+    <string name="label_info">Label and stock times</string>
+    <string name="label_made">Label made</string>
+    <string name="last_entry">Last stock entry</string>
+    <string name="printed_quantity">Printed quantity</string>
+    <string name="receive_similar">Receive into this item</string>
+    <string name="receive_similar_note">The printed quantity is not copied. Count the stock and enter it yourself.</string>
 </resources>

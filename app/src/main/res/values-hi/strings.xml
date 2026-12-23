@@ -432,4 +432,10 @@
     <string name="balance_at">इसके बाद: %1$s</string>
     <string name="search_items">वस्तु खोजें</string>
     <string name="imp_no_sheet">शीट नहीं मिली: %1$s। इस फ़ाइल में हैं: %2$s। खाली एक्सेल टेम्पलेट का उपयोग करें।</string>
+    <string name="label_info">लेबल और स्टॉक का समय</string>
+    <string name="label_made">लेबल बना</string>
+    <string name="last_entry">पिछली स्टॉक प्रविष्टि</string>
+    <string name="printed_quantity">मुद्रित मात्रा</string>
+    <string name="receive_similar">इस वस्तु में प्राप्त करें</string>
+    <string name="receive_similar_note">मुद्रित मात्रा अपने आप नहीं भरी जाती। स्टॉक गिनकर खुद लिखें।</string>
 </resources>
