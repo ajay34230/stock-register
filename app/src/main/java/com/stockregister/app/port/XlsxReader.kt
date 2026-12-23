@@ -18,6 +18,7 @@ object XlsxReader {
     private const val MAX_TOTAL = 20L * 1024 * 1024
     private const val MAX_ENTRIES = 200
     const val MAX_ROWS = 10_000
+    private const val MAX_SHEETS = 50
     private const val MAX_COLUMNS = 100
 
     /** Sheet name to rows; each row is a list of cell texts. */
@@ -40,12 +41,15 @@ object XlsxReader {
                 }
             }
             val shared = parts["xl/sharedStrings.xml"]?.let(::sharedStrings).orEmpty()
+            if (sheets.size > MAX_SHEETS) throw BadSpreadsheet(BadSpreadsheet.Reason.TOO_LARGE)
             return sheets.associate { (name, target) ->
                 val path = if (target.startsWith("/")) target.drop(1) else "xl/$target"
                 name to rows(parts[path] ?: throw BadSpreadsheet(BadSpreadsheet.Reason.MALFORMED), shared)
             }
         } catch (e: BadSpreadsheet) {
             throw e
+        } catch (e: OutOfMemoryError) {
+            throw BadSpreadsheet(BadSpreadsheet.Reason.TOO_LARGE)
         } catch (e: Exception) {
             throw BadSpreadsheet(BadSpreadsheet.Reason.MALFORMED)
         }
@@ -83,7 +87,8 @@ object XlsxReader {
 
     private fun parse(bytes: ByteArray, onEvent: (XmlPullParser) -> Unit) {
         // Entity tricks need a document type declaration, which spreadsheets never contain.
-        if (String(bytes, Charsets.ISO_8859_1).contains("<!DOCTYPE")) throw BadSpreadsheet(BadSpreadsheet.Reason.MALFORMED)
+        // A zero byte means a wide encoding, in which such a declaration would go unnoticed.
+        if (bytes.any { it == 0.toByte() } || String(bytes, Charsets.ISO_8859_1).contains("<!DOCTYPE")) throw BadSpreadsheet(BadSpreadsheet.Reason.MALFORMED)
         val parser = Xml.newPullParser()
         parser.setInput(ByteArrayInputStream(bytes), null)
         while (parser.next() != XmlPullParser.END_DOCUMENT) onEvent(parser)
@@ -169,7 +174,10 @@ object XlsxReader {
                         while (row!!.size <= index) row!!.add("")
                         row!![index] = value
                     }
-                    "row" -> rows += row!!
+                    "row" -> {
+                        if (rows.size >= MAX_ROWS) throw BadSpreadsheet(BadSpreadsheet.Reason.TOO_LARGE)
+                        rows += row!!
+                    }
                 }
             }
         }

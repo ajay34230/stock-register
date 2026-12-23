@@ -33,8 +33,16 @@ class MasterRepository(private val db: AppDatabase, private val clock: AppClock 
     private fun fail(e: MasterError) = MasterResult.Failed(e)
 
     suspend fun nextCode(): String {
-        val max = db.items().autoCodes().mapNotNull { it.drop(4).toLongOrNull() }.maxOrNull() ?: 0L
-        return "INV-" + (max + 1).toString().padStart(6, '0')
+        return autoCode(db.items().maxAutoCode() + 1)
+    }
+
+    fun autoCode(number: Long) = "INV-" + number.toString().padStart(6, '0')
+
+    /** Decimal places for an item. A pack finer than the default raises it, so one packet can always be moved. */
+    fun precisionFor(unit: UnitEntity, chosen: Int?, packMicro: Long?): Int {
+        val base = chosen ?: Units.defaultPrecision(Dimension.valueOf(unit.dimension), unit.allowsDecimal)
+        if (packMicro == null || !unit.allowsDecimal) return base
+        return (base..Qty.SCALE).firstOrNull { Qty.fitsPrecision(packMicro, it) } ?: base
     }
 
     /** Creates an item, or edits [id]. Similar names are allowed; the form warns using ItemDao.byName. */
@@ -43,8 +51,9 @@ class MasterRepository(private val db: AppDatabase, private val clock: AppClock 
         if (name.isEmpty()) return@withTransaction fail(MasterError.NAME_REQUIRED)
         val old = id?.let { db.items().get(it) ?: return@withTransaction fail(MasterError.NOT_FOUND) }
         val unit = db.master().unit(draft.baseUnit) ?: return@withTransaction fail(MasterError.UNKNOWN_UNIT)
-        val precision = draft.precision ?: Units.defaultPrecision(Dimension.valueOf(unit.dimension), unit.allowsDecimal)
+        val precision = precisionFor(unit, draft.precision, draft.packMicro)
         if (precision !in 0..Qty.SCALE || draft.minMicro < 0 || (draft.packMicro ?: 1) <= 0) return@withTransaction fail(MasterError.BAD_VALUE)
+        if (draft.packMicro != null && !Qty.fitsPrecision(draft.packMicro, precision)) return@withTransaction fail(MasterError.BAD_VALUE)
         val used = old != null && db.stock().movementCount(old.id) > 0
         if (used && (old!!.baseUnit != unit.code || precision < old.precision)) return@withTransaction fail(MasterError.UNIT_LOCKED)
         val code = draft.code.trim().ifEmpty { old?.code ?: nextCode() }
@@ -66,6 +75,9 @@ class MasterRepository(private val db: AppDatabase, private val clock: AppClock 
             audit("item", item.id, "minimum", Qty.format(old.minMicro), Qty.format(item.minMicro))
             audit("item", item.id, "packSize", old.packMicro?.let(Qty::format).orEmpty(), item.packMicro?.let(Qty::format).orEmpty())
             audit("item", item.id, "notes", old.notes, item.notes)
+            audit("item", item.id, "precision", old.precision.toString(), item.precision.toString())
+            audit("item", item.id, "photo", old.photo.orEmpty(), item.photo.orEmpty())
+            audit("item", item.id, "customFields", old.customJson, item.customJson)
         }
         MasterResult.Saved(item.id)
     }
@@ -90,6 +102,8 @@ class MasterRepository(private val db: AppDatabase, private val clock: AppClock 
             mfgDate = mfgDate, expiryDate = expiryDate, updatedAt = clock.now(),
         )
         db.stock().updateReceipt(new)
+        // A corrected date starts its reminders afresh.
+        if (old.expiryDate != new.expiryDate) db.master().clearAlert(receiptId, "expiry")
         audit("receipt", receiptId, "supplier", old.supplier, new.supplier)
         audit("receipt", receiptId, "reference", old.reference, new.reference)
         audit("receipt", receiptId, "batch", old.batch, new.batch)
@@ -117,6 +131,8 @@ class MasterRepository(private val db: AppDatabase, private val clock: AppClock 
         if (old == null) db.master().insertLocation(row) else {
             db.master().updateLocation(row)
             audit("location", id, "name", old.name, name)
+            fun parts(l: Location) = listOf(l.store, l.room, l.rack, l.shelf, l.bin).joinToString(" / ")
+            audit("location", id, "parts", parts(old), parts(row))
         }
         MasterResult.Saved(id)
     }

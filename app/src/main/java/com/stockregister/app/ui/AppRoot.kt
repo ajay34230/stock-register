@@ -6,7 +6,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
+import com.stockregister.app.ui.components.DiscardDialog
+import com.stockregister.app.ui.components.LocalUnsaved
+import com.stockregister.app.ui.components.Unsaved
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -91,29 +98,49 @@ fun AppRoot(graph: AppGraph, onNavReady: (NavHostController) -> Unit = {}) {
         graph.scope.launch { snackbar.showSnackbar(text) }
     }
 
-    CompositionLocalProvider(LocalGraph provides graph, LocalNav provides nav) {
+    val unsaved = remember { Unsaved() }
+    var leavingTo by remember { mutableStateOf<Tab?>(null) }
+    fun open(tab: Tab) {
+        tabRoute = tab.route
+        nav.openTab(tab)
+    }
+    leavingTo?.let { tab ->
+        DiscardDialog({
+            leavingTo = null
+            nav.popBackStack()
+            open(tab)
+        }) { leavingTo = null }
+    }
+
+    CompositionLocalProvider(LocalGraph provides graph, LocalNav provides nav, LocalUnsaved provides unsaved) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 NavigationBar {
+                    // Six labels cannot grow without limit; the full name is still read aloud.
+                    val density = LocalDensity.current
+                    val labels = Density(density.density, density.fontScale.coerceAtMost(1.15f))
                     Tab.entries.forEach { tab ->
+                        val name = stringResource(tab.label)
                         NavigationBarItem(
                             modifier = Modifier.testTag("tab_${tab.route}"),
                             selected = tabRoute == tab.route,
-                            onClick = { nav.openTab(tab) },
+                            onClick = { if (unsaved.dirty) leavingTo = tab else open(tab) },
                             icon = { Icon(painterResource(tab.icon), contentDescription = null) },
                             label = {
-                                Text(
-                                    stringResource(tab.label), maxLines = 1, softWrap = false,
-                                    overflow = TextOverflow.Ellipsis, fontSize = 11.sp, textAlign = TextAlign.Center,
-                                )
+                                CompositionLocalProvider(LocalDensity provides labels) {
+                                    Text(
+                                        name, Modifier.semantics { contentDescription = name }, maxLines = 1, softWrap = false,
+                                        overflow = TextOverflow.Ellipsis, fontSize = 11.sp, textAlign = TextAlign.Center,
+                                    )
+                                }
                             },
                         )
                     }
                 }
             },
         ) { padding ->
-            NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.padding(padding)) {
+            NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
                 composable(Tab.HOME.route) { HomeScreen() }
                 composable(Tab.INVENTORY.route) { InventoryScreen() }
                 composable(Tab.SCAN.route) { ScanScreen() }
@@ -129,8 +156,16 @@ fun AppRoot(graph: AppGraph, onNavReady: (NavHostController) -> Unit = {}) {
                 composable("result") { ResultScreen() }
                 composable("targets/{id}") { TargetScreen(it.arguments!!.getString("id")!!) }
                 composable("editor/{route}") { LabelEditor(it.arguments!!.getString("route")!!) }
-                composable("receive?item={item}", listOf(navArgument("item") { nullable = true })) { ReceiveScreen(it.arguments?.getString("item")) }
-                composable("move/{type}/{id}") { MoveScreen(OpType.valueOf(it.arguments!!.getString("type")!!), it.arguments!!.getString("id")!!) }
+                composable(
+                    "receive?item={item}&batch={batch}&mfg={mfg}&expiry={expiry}",
+                    listOf("item", "batch", "mfg", "expiry").map { name -> navArgument(name) { nullable = true } },
+                ) {
+                    val a = it.arguments
+                    ReceiveScreen(a?.getString("item"), a?.getString("batch").orEmpty(), a?.getString("mfg").orEmpty(), a?.getString("expiry").orEmpty())
+                }
+                composable("move/{type}/{id}?scope={scope}", listOf(navArgument("scope") { defaultValue = "" })) {
+                    MoveScreen(OpType.valueOf(it.arguments!!.getString("type")!!), it.arguments!!.getString("id")!!, it.arguments?.getString("scope").orEmpty())
+                }
                 composable("history?item={item}&type={type}", listOf("item", "type").map { name -> navArgument(name) { defaultValue = "" } }) {
                     HistoryScreen(it.arguments?.getString("item").orEmpty(), it.arguments?.getString("type").orEmpty())
                 }

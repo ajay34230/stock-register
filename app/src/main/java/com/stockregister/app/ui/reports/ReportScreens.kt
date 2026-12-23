@@ -27,7 +27,11 @@ private const val XLSX_MIME = "application/vnd.openxmlformats-officedocument.spr
 private const val SHOWN = 100
 
 fun writeXlsx(out: OutputStream, table: Table) = XlsxWriter.write(
-    out, listOf(XlsxWriter.Sheet(table.title.replace(Regex("""[\[\]:*?/\\]"""), " "), table.columns.map { it.title }, table.rows.asSequence())),
+    out, listOf(
+        XlsxWriter.Sheet(table.title.replace(Regex("""[\[\]:*?/\\]"""), " "), table.columns.map { it.title }, table.rows.asSequence()),
+        // Date range, filters and time on their own sheet, so the table keeps its header in row 1.
+        XlsxWriter.Sheet("Info", listOf(table.title), table.subtitle.map { listOf(Cell.Text(it)) }.asSequence()),
+    ),
 )
 
 @Composable
@@ -58,11 +62,12 @@ fun ReportScreen(type: ReportType) {
     var location by rememberSaveable { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf(false) }
 
-    val items by produceState(emptyList<Item>()) { value = graph.db.items().all() }
+    val item by produceState<Item?>(null, itemId) { value = graph.db.items().get(itemId) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
     val categories by remember { graph.db.items().categories() }.collectAsState(emptyList())
     val locations by remember { graph.db.master().locations() }.collectAsState(emptyList())
     val batches by produceState(emptyList<String>()) {
-        value = graph.db.stock().allStock().map { it.batch }.filter { it.isNotEmpty() }.distinct().sorted()
+        value = graph.db.stock().batches()
     }
     val filter = ReportFilter(from, to, itemId, category, batch, location)
     val table by produceState<Table?>(null, filter) {
@@ -78,7 +83,7 @@ fun ReportScreen(type: ReportType) {
         if (uri == null || table == null) return
         scope.launch {
             working = true
-            runCatching { withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)!!.use { write(it, pdf) } } }
+            runCatching { withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt")!!.use { write(it, pdf) } } }
                 .onSuccess { graph.message.value = saved }.onFailure { graph.message.value = failed }
             working = false
         }
@@ -103,7 +108,15 @@ fun ReportScreen(type: ReportType) {
                 DateField(stringResource(R.string.date_from), from, { from = it })
                 DateField(stringResource(R.string.date_to), to, { to = it })
             }
-            Picker(stringResource(R.string.field_item), listOf("" to stringResource(R.string.all_items)) + items.map { it.id to it.name }, itemId, { itemId = it })
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                OutlinedCard({ choosing = true }, Modifier.weight(1f)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(stringResource(R.string.field_item), style = MaterialTheme.typography.labelMedium)
+                        Text(if (itemId.isEmpty()) stringResource(R.string.all_items) else item?.name.orEmpty())
+                    }
+                }
+                if (itemId.isNotEmpty()) TextButton({ itemId = "" }) { Text(stringResource(R.string.clear)) }
+            }
             Picker(stringResource(R.string.field_category), listOf("" to stringResource(R.string.all_categories)) + categories.map { it to it }, category, { category = it })
             Picker(stringResource(R.string.field_batch), listOf("" to stringResource(R.string.all_batches)) + batches.map { it to it }, batch, { batch = it })
             Picker(stringResource(R.string.field_location), listOf("" to stringResource(R.string.all_locations)) + locations.map { it.id to it.name }, location, { location = it })
@@ -112,14 +125,14 @@ fun ReportScreen(type: ReportType) {
             }
         }
         val current = table ?: return@Page Empty(stringResource(R.string.loading))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton({ savePdf.launch("${type.name.lowercase()}.pdf") }, Modifier.weight(1f), enabled = !working) { Text(stringResource(R.string.export_pdf)) }
-            FilledTonalButton({ saveXlsx.launch("${type.name.lowercase()}.xlsx") }, Modifier.weight(1f), enabled = !working) { Text(stringResource(R.string.export_xlsx)) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ share(true) }, Modifier.weight(1f), enabled = !working) { Text(stringResource(R.string.share_pdf)) }
-            OutlinedButton({ share(false) }, Modifier.weight(1f), enabled = !working) { Text(stringResource(R.string.share_xlsx)) }
-        }
+        ButtonRow(
+            { FilledTonalButton({ savePdf.launch("${type.name.lowercase()}.pdf") }, it, enabled = !working) { Text(stringResource(R.string.export_pdf)) } },
+            { FilledTonalButton({ saveXlsx.launch("${type.name.lowercase()}.xlsx") }, it, enabled = !working) { Text(stringResource(R.string.export_xlsx)) } },
+        )
+        ButtonRow(
+            { OutlinedButton({ share(true) }, it, enabled = !working) { Text(stringResource(R.string.share_pdf)) } },
+            { OutlinedButton({ share(false) }, it, enabled = !working) { Text(stringResource(R.string.share_xlsx)) } },
+        )
         if (working) LinearProgressIndicator(Modifier.fillMaxWidth())
         current.subtitle.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
         if (current.rows.isEmpty()) Empty(stringResource(R.string.report_empty))
@@ -133,4 +146,5 @@ fun ReportScreen(type: ReportType) {
             }
         }
     }
+    if (choosing) com.stockregister.app.ui.stock.ItemChooser({ choosing = false }) { itemId = it.id; choosing = false }
 }

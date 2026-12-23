@@ -39,14 +39,36 @@ fun sourcesFor(type: OpType, rows: List<StockRow>, today: LocalDate): List<Stock
 }.sortedWith(Allocation.order)
 
 private fun locationKey(row: StockRow) = "loc:${row.balance.locationId}"
-private fun rowKey(row: StockRow) =
+internal fun rowKey(row: StockRow) =
     "row:${row.balance.receiptId}:${row.balance.locationId}:${row.balance.packetKey}:${row.balance.status}"
 
 /** Rows covered by a source choice: "auto", "loc:<id>" or one "row:…" bucket. */
 fun rowsFor(key: String, sources: List<StockRow>): List<StockRow> = when {
     key == "auto" -> sources
     key.startsWith("loc:") -> sources.filter { locationKey(it) == key }
+    key.startsWith("scan:") -> sources.filter { inScope(it, key) }
     else -> sources.filter { rowKey(it) == key }
+}
+
+/**
+ * What a choice may really take. When a transfer picks its own rows it leaves expired and held stock alone, and
+ * stock that is already at the [destination]; such stock moves only when that exact row is chosen.
+ */
+fun usable(type: OpType, key: String, sources: List<StockRow>, destination: String, today: LocalDate): List<StockRow> {
+    val rows = rowsFor(key, sources)
+    if (type != OpType.TRANSFER || key.startsWith("row:")) return rows
+    return Allocation.eligible(rows, today).filter { it.balance.locationId != destination }
+}
+
+/** Limits a form to the stock a scanned label stands for: "scan:receipt:…", "scan:packet:…", "scan:place:…" or "scan:batch:…". */
+private fun inScope(row: StockRow, scope: String): Boolean {
+    val (kind, value) = scope.removePrefix("scan:").split(':', limit = 2)
+    return when (kind) {
+        "receipt" -> row.balance.receiptId == value
+        "packet" -> row.balance.packetKey == value
+        "place" -> row.balance.locationId == value
+        else -> row.batch == value
+    }
 }
 
 /** The split shown to the user before confirming, or null when the source cannot supply it. */
@@ -72,20 +94,21 @@ private fun rowText(row: StockRow, unit: String): String = listOfNotNull(
     amount(row.balance.qtyMicro, unit),
 ).joinToString(" · ")
 
-/** One form for issue, transfer, quarantine, release, damage and disposal. */
+/** One form for issue, transfer, quarantine, release, damage and disposal. [scope] comes from a scanned label. */
 @Composable
-fun MoveScreen(type: OpType, itemId: String) {
+fun MoveScreen(type: OpType, itemId: String, scope: String = "") {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val submit: SubmitViewModel = viewModel()
     val opId = rememberSaveable { UUID.randomUUID().toString() }
 
     val item by produceState<Item?>(null, itemId) { value = graph.db.items().get(itemId) }
-    val rows by remember { graph.db.stock().watchStock(itemId) }.collectAsState(emptyList())
+    val stock by remember { graph.db.stock().watchStock(itemId) }.collectAsState(null)
+    val rows = stock.orEmpty()
     val units by remember { graph.db.master().units() }.collectAsState(emptyList())
     val locations by remember { graph.db.master().locations() }.collectAsState(emptyList())
 
-    var source by rememberSaveable { mutableStateOf("auto") }
+    var source by rememberSaveable { mutableStateOf(scope.ifEmpty { "auto" }) }
     var quantity by rememberSaveable { mutableStateOf("") }
     var unit by rememberSaveable { mutableStateOf("") }
     var destination by rememberSaveable { mutableStateOf(UNASSIGNED_LOCATION_ID) }
@@ -101,7 +124,7 @@ fun MoveScreen(type: OpType, itemId: String) {
     if (current != null && unit.isEmpty()) unit = current.baseUnit
     val title = stringResource(opLabel(type))
     val sources = sourcesFor(type, rows, graph.clock.today())
-    val chosen = rowsFor(source, sources)
+    val chosen = usable(type, source, sources, destination, graph.clock.today())
     val entered = Qty.parse(quantity)
     val plan = if (current != null && entered != null) planFor(chosen, current, unit, entered) else null
     val total = plan?.sumOf { it.qtyMicro }
@@ -135,14 +158,16 @@ fun MoveScreen(type: OpType, itemId: String) {
         }
     }
 
-    Page(title, onBack = { nav.popBackStack() }) {
-        if (current == null) return@Page
+    val dirty = listOf(quantity, party, reference, reason).any { it.isNotBlank() }
+    Page(title, onBack = { nav.popBackStack() }, dirty = dirty) {
+        if (current == null || stock == null) return@Page Empty(stringResource(R.string.loading))
         Text(current.name, style = MaterialTheme.typography.titleLarge)
         if (sources.isEmpty()) {
             Empty(stringResource(R.string.no_source))
             return@Page
         }
         val options = buildList {
+            if (scope.isNotEmpty()) add(scope to stringResource(R.string.source_scanned))
             add("auto" to stringResource(R.string.source_auto))
             sources.distinctBy { it.balance.locationId }.forEach {
                 add(locationKey(it) to stringResource(R.string.source_all_at, it.locationName))
@@ -158,6 +183,7 @@ fun MoveScreen(type: OpType, itemId: String) {
             Picker(stringResource(R.string.field_unit), unitsFor(current, units.map { it.code }).map { it to it }, unit, { unit = it }, Modifier.weight(1f))
         }
         Text("${stringResource(R.string.status_available)}: ${amount(chosen.sumOf { it.balance.qtyMicro }, current.baseUnit)}")
+        if (chosen.isEmpty()) Text(stringResource(R.string.no_source), color = MaterialTheme.colorScheme.error)
         if (type == OpType.TRANSFER) {
             Picker(stringResource(R.string.field_to), locations.map { it.id to it.name }, destination, { destination = it }, tag = "destination")
             NewLocationButton { destination = it }
@@ -202,9 +228,18 @@ fun MoveScreen(type: OpType, itemId: String) {
             KeyValue(stringResource(R.string.field_quantity), amount(total, current.baseUnit), highlight = true)
             KeyValue(stringResource(R.string.field_from), plan.mapNotNull { byBucket[it.bucket]?.locationName }.distinct().joinToString())
             if (type == OpType.TRANSFER) KeyValue(stringResource(R.string.field_to), destinationName)
-            val before = rows.sumOf { it.balance.qtyMicro }
-            val after = if (type == OpType.ISSUE || type == OpType.DISPOSE) before - total else before
-            KeyValue(stringResource(R.string.resulting_balance), amount(after, current.baseUnit))
+            fun at(location: String) = rows.filter { it.balance.locationId == location }.sumOf { it.balance.qtyMicro }
+            if (type == OpType.TRANSFER) {
+                plan.groupBy { it.bucket.locationId }.forEach { (from, taken) ->
+                    KeyValue(stringResource(R.string.balance_at, byBucket[taken.first().bucket]?.locationName.orEmpty()),
+                        amount(at(from) - taken.sumOf { it.qtyMicro }, current.baseUnit))
+                }
+                KeyValue(stringResource(R.string.balance_at, destinationName), amount(at(destination) + total, current.baseUnit))
+            } else {
+                val before = rows.sumOf { it.balance.qtyMicro }
+                val after = if (type == OpType.ISSUE || type == OpType.DISPOSE) before - total else before
+                KeyValue(stringResource(R.string.resulting_balance), amount(after, current.baseUnit))
+            }
             if (opensPacket) Text(stringResource(R.string.warn_open_packet), color = MaterialTheme.colorScheme.error)
         }
     }

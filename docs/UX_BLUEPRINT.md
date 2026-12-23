@@ -51,7 +51,7 @@ Every screen covers empty, loading, invalid field, permission denied, low storag
 | Home / Inventory / Scan / QR Maker / Reports | होम / स्टॉक / स्कैन / QR बनाएँ / रिपोर्ट |
 | Receive / Issue / Transfer / Return | प्राप्त करें / जारी करें / स्थानांतरण / वापसी |
 | Available / Held / Low stock / Out of stock | उपलब्ध / रोका हुआ / कम स्टॉक / स्टॉक समाप्त |
-| Expiring soon / Expired / Damaged / Quarantined | जल्द समाप्ति / अवधि समाप्त / क्षतिग्रस्त / अलग रखा |
+| Expiring soon / Expired / Damaged / Quarantined | समाप्ति निकट / अवधि समाप्त / क्षतिग्रस्त / अलग रखा |
 | Quantity / Unit / Batch / Expiry / Location | मात्रा / इकाई / बैच / समाप्ति तिथि / स्थान |
 | Printed snapshot • current balance unknown | मुद्रित जानकारी • वर्तमान स्टॉक अज्ञात |
 | Confirm / Cancel / More details / Reverse | पुष्टि करें / रद्द करें / और विवरण / उलटें |

@@ -25,7 +25,7 @@ class MainActivity : AppCompatActivity() {
             val ok = intent.getBooleanExtra(RESTORE_RESULT, false)
             graph.message.value = getString(if (ok) R.string.restore_ok else R.string.restore_failed)
         }
-        lifecycleScope.launch {
+        if (!com.stockregister.app.port.Backup.restoring) lifecycleScope.launch {
             val on = graph.db.master().setting(Reminders.ENABLED) == "on"
             Reminders.schedule(applicationContext, on)
             // Catches up when the daily job was held back, or after a restore or a clock change.

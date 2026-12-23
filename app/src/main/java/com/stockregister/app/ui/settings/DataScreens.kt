@@ -10,6 +10,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +59,7 @@ fun DataSection(link: @Composable (String, () -> Unit) -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext
     val scope = rememberCoroutineScope()
-    var error by remember { mutableStateOf<Int?>(null) }
+    var error by rememberSaveable { mutableStateOf<Int?>(null) }
     var staged by remember { mutableStateOf<BackupCounts?>(null) }
     var working by remember { mutableStateOf(false) }
     val saved = stringResource(R.string.done_exported)
@@ -65,8 +69,10 @@ fun DataSection(link: @Composable (String, () -> Unit) -> Unit) {
         if (uri == null) return
         scope.launch {
             working = true
-            runCatching { withContext(Dispatchers.IO) { app.contentResolver.openOutputStream(uri)!!.use { write(it) } } }
-                .onSuccess { graph.message.value = saved }.onFailure { graph.message.value = failed }
+            error = null
+            runCatching { withContext(Dispatchers.IO) { app.contentResolver.openOutputStream(uri, "wt")!!.use { write(it) } } }
+                .onSuccess { graph.message.value = saved }
+                .onFailure { if (it is BadBackup) error = backupError(it.reason) else graph.message.value = failed }
             working = false
         }
     }
@@ -113,6 +119,7 @@ fun DataSection(link: @Composable (String, () -> Unit) -> Unit) {
             confirmButton = {
                 Button({
                     replacing = true
+                    Backup.restoring = true
                     graph.scope.launch {
                         val ok = withContext(Dispatchers.IO) { runCatching { Backup(app).apply(graph.db) }.getOrDefault(false) }
                         restart(app, ok)
@@ -159,7 +166,7 @@ fun ReminderSection() {
         if (denied) ErrorText(stringResource(R.string.rem_denied))
         if (on) {
             Text(stringResource(R.string.rem_expiry_days), style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Reminders.choices.forEach { choice ->
                     FilterChip(choice in days, {
                         val next = if (choice in days) days - choice else days + choice
@@ -181,10 +188,14 @@ fun ReminderSection() {
 
 @Composable
 private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        Switch(checked, onChange)
-    }
+    CheckRow(label, checked, onChange, Modifier.fillMaxWidth(), switch = true)
+}
+
+/** Keeps the chosen file while the phone is turned. */
+private class ImportViewModel : ViewModel() {
+    var picked by mutableStateOf<Picked?>(null)
+    var mapping by mutableStateOf<Mapping>(emptyMap())
+    var busy by mutableStateOf(false)
 }
 
 private class Picked(val sheets: Map<String, List<List<String>>>, val hash: String)
@@ -196,11 +207,11 @@ fun ImportScreen() {
     val app = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val importer = remember { Importer(graph.db, graph.master, graph.stock, graph.clock) }
-    var picked by remember { mutableStateOf<Picked?>(null) }
-    var mapping by remember { mutableStateOf<Mapping>(emptyMap()) }
+    val state: ImportViewModel = viewModel { ImportViewModel() }
+    val picked = state.picked
+    val mapping = state.mapping
     var error by remember { mutableStateOf<Int?>(null) }
     var columns by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
     var version by remember { mutableStateOf(0) }
     val plan by produceState<ImportPlan?>(null, picked, mapping, version) {
         value = null
@@ -210,11 +221,11 @@ fun ImportScreen() {
     val failed = stringResource(R.string.imp_failed)
 
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
+        if (uri != null) state.viewModelScope.launch {
             error = null
-            picked = null
+            state.picked = null
             try {
-                picked = withContext(Dispatchers.IO) {
+                val file = withContext(Dispatchers.IO) {
                     val bytes = app.contentResolver.openInputStream(uri)!!.use { input ->
                         val out = ByteArrayOutputStream()
                         val buffer = ByteArray(65536)
@@ -228,7 +239,8 @@ fun ImportScreen() {
                     }
                     Picked(XlsxReader.read(bytes.inputStream()), importer.hash(bytes))
                 }
-                mapping = Importer.autoMapping(picked!!.sheets)
+                state.mapping = Importer.autoMapping(file.sheets)
+                state.picked = file
             } catch (e: BadSpreadsheet) {
                 error = when (e.reason) {
                     BadSpreadsheet.Reason.FORMULA -> R.string.imp_formula
@@ -255,9 +267,14 @@ fun ImportScreen() {
                     field.header,
                     listOf(-1 to stringResource(R.string.imp_not_in_file)) + header.mapIndexed { i, h -> i to h },
                     mapping[field] ?: -1,
-                    { mapping = mapping + (field to it) },
+                    { state.mapping = mapping + (field to it) },
                 )
             }
+        }
+        val missing = listOf(Importer.ITEMS, Importer.STOCK).filter { it !in file.sheets }
+        if (missing.isNotEmpty()) {
+            val text = stringResource(R.string.imp_no_sheet, missing.joinToString(), file.sheets.keys.joinToString())
+            if (missing.size == 2) return@Page ErrorText(text) else Text(text, style = MaterialTheme.typography.bodySmall)
         }
         val current = plan ?: return@Page Empty(stringResource(R.string.loading))
         SectionCard {
@@ -269,14 +286,14 @@ fun ImportScreen() {
             }
         }
         BigButton(stringResource(R.string.imp_do), {
-            busy = true
-            scope.launch {
+            state.busy = true
+            state.viewModelScope.launch {
                 val ok = runCatching { importer.execute(current) }.getOrDefault(false)
                 graph.message.value = if (ok) done else failed
-                busy = false
+                state.busy = false
                 version++
             }
-        }, enabled = current.canImport && !busy, tag = "import")
+        }, enabled = current.canImport && !state.busy, tag = "import")
     }
 }
 

@@ -37,6 +37,7 @@ class CountService(private val db: AppDatabase, private val stock: StockService,
     }
 
     suspend fun scan(sessionId: String, label: Label): Scan = db.withTransaction {
+        if (counts.session(sessionId)?.state != CountState.DRAFT) return@withTransaction Scan.NotHere
         val lines = counts.lines(sessionId)
         if (label.kind == LabelKind.PACKET) {
             val line = lines.firstOrNull { it.packetKey == label.packetId } ?: return@withTransaction Scan.NotHere
@@ -53,10 +54,18 @@ class CountService(private val db: AppDatabase, private val stock: StockService,
         if (here.isEmpty()) Scan.NotHere else Scan.EnterQuantity(here)
     }
 
-    /** [countedMicro] null returns the line to "not counted". */
-    suspend fun setCounted(line: CountLine, countedMicro: Long?) {
-        require(countedMicro == null || countedMicro in 0..Qty.MAX_ENTRY)
-        counts.putLine(line.copy(countedMicro = countedMicro))
+    /**
+     * [countedMicro] null returns the line to "not counted". Only the counted value is written: [line] may be
+     * older than the stored expected quantity. Returns false, changing nothing, for a closed count or a bad value.
+     */
+    suspend fun setCounted(line: CountLine, countedMicro: Long?): Boolean = db.withTransaction {
+        if (counts.session(line.sessionId)?.state != CountState.DRAFT) return@withTransaction false
+        if (countedMicro != null) {
+            val item = db.stock().receipt(line.receiptId)?.let { db.items().get(it.itemId) } ?: return@withTransaction false
+            if (countedMicro !in 0..Qty.MAX_ENTRY || !Qty.fitsPrecision(countedMicro, item.precision)) return@withTransaction false
+        }
+        counts.setCounted(line.sessionId, line.receiptId, line.packetKey, line.status, countedMicro)
+        true
     }
 
     suspend fun cancel(sessionId: String) {
@@ -71,11 +80,18 @@ class CountService(private val db: AppDatabase, private val stock: StockService,
 
         val touched = db.stock().movementsSince(session.startSeq, session.locationId)
             .map { it.receiptId to it.packetId.orEmpty() }.toSet()
-        if (counted.any { (it.receiptId to it.packetKey) in touched }) {
+        val listed = lines.map { Triple(it.receiptId, it.packetKey, it.status) }.toSet()
+        // Stock that arrived, or changed status, after the count began has no line yet.
+        val arrived = db.stock().stockAt(session.locationId).map { it.balance }
+            .filter { it.qtyMicro > 0 && Triple(it.receiptId, it.packetKey, it.status) !in listed }
+        if (arrived.isNotEmpty() || counted.any { (it.receiptId to it.packetKey) in touched }) {
             lines.forEach {
                 val now = db.stock().balance(it.receiptId, session.locationId, it.packetKey, it.status)?.qtyMicro ?: 0L
-                counts.putLine(it.copy(expectedMicro = now))
+                // What was counted before the movement no longer describes the shelf: count it again.
+                val still = it.countedMicro.takeIf { _ -> (it.receiptId to it.packetKey) !in touched }
+                counts.putLine(it.copy(expectedMicro = now, countedMicro = still))
             }
+            arrived.forEach { counts.putLine(CountLine(sessionId, it.receiptId, it.packetKey, it.status, it.qtyMicro)) }
             counts.update(session.copy(startSeq = db.stock().maxSeq()))
             return@withTransaction CountResult.Refreshed
         }

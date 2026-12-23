@@ -29,7 +29,7 @@ import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 
 /** Lines to show: stock newly inside an expiry window, and items newly low. */
-data class Due(val expiring: List<String>, val low: List<String>)
+data class Due(val expiring: List<String>, val low: List<String>, val marks: List<AlertState> = emptyList())
 
 object Reminders {
     const val ENABLED = "remind"
@@ -43,18 +43,19 @@ object Reminders {
 
     /**
      * Each stock entry is reported once per window it enters, and once when it expires. An item is
-     * reported once per spell of being low.
+     * reported once per spell of being low. Nothing is marked as reported until [record] is called.
      */
     suspend fun due(db: AppDatabase, today: LocalDate, days: Set<Int>, low: Boolean, now: Long): Due {
         val master = db.master()
         val expiring = mutableListOf<String>()
+        val marks = mutableListOf<AlertState>()
         val stock = db.stock().allStock().filter { it.balance.qtyMicro > 0 && it.expiryDate != null }.distinctBy { it.balance.receiptId }
         val items = db.items().all().associateBy { it.id }
         for (row in stock) {
             val left = ChronoUnit.DAYS.between(today, LocalDate.parse(row.expiryDate!!))
             val window = if (left < 0) 0 else days.filter { it >= left }.minOrNull() ?: continue
             if (master.alertShown(row.balance.receiptId, "expiry", window) > 0) continue
-            master.putAlert(AlertState(row.balance.receiptId, "expiry", window, now))
+            marks += AlertState(row.balance.receiptId, "expiry", window, now)
             expiring += listOfNotNull(items[row.balance.itemId]?.name, row.batch.ifEmpty { null }, row.expiryDate).joinToString(" · ")
         }
         val lowNames = mutableListOf<String>()
@@ -64,18 +65,22 @@ object Reminders {
                 if (!summary.isLow && !(summary.isZero && summary.item.minMicro > 0)) {
                     master.clearAlert(id, "low")
                 } else if (master.alertShown(id, "low", 0) == 0) {
-                    master.putAlert(AlertState(id, "low", 0, now))
+                    marks += AlertState(id, "low", 0, now)
                     lowNames += summary.item.name
                 }
             }
         }
-        return Due(expiring, lowNames)
+        return Due(expiring, lowNames, marks)
     }
+
+    suspend fun record(db: AppDatabase, due: Due) = due.marks.forEach { db.master().putAlert(it) }
 
     fun allowed(context: Context): Boolean =
         (Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
-            context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+            context.getSystemService(NotificationManager::class.java).let {
+                it.areNotificationsEnabled() && it.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+            }
 
     @SuppressLint("MissingPermission")
     fun notify(context: Context, due: Due) {
@@ -110,6 +115,7 @@ object Reminders {
         val master = db.master()
         val due = due(db, today, days(master.setting(DAYS)), master.setting(LOW) != "off", System.currentTimeMillis())
         notify(context, due)
+        record(db, due)
         return due.expiring.isNotEmpty() || due.low.isNotEmpty()
     }
 
@@ -130,7 +136,7 @@ class ReminderJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val graph = (application as StockApp).graph
         CoroutineScope(Dispatchers.IO).launch {
-            val failed = runCatching {
+            val failed = com.stockregister.app.port.Backup.restoring || runCatching {
                 if (graph.db.master().setting(Reminders.ENABLED) == "on") Reminders.run(applicationContext, graph.db, graph.clock.today())
             }.isFailure
             jobFinished(params, failed)

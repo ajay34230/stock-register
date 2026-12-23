@@ -1,11 +1,13 @@
 package com.stockregister.app.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -20,14 +22,61 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stockregister.app.R
 import java.time.LocalDate
 
-/** Standard page: title bar, optional back and a scrolling column (or a custom body). */
+/** Tells the tab bar that the open page holds typed input that leaving would lose. */
+class Unsaved { var dirty by mutableStateOf(false) }
+val LocalUnsaved = staticCompositionLocalOf { Unsaved() }
+
+@Composable
+fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text(stringResource(R.string.discard_title)) },
+        confirmButton = {
+            TextButton(onDiscard, Modifier.testTag("discard")) { Text(stringResource(R.string.discard), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onKeep) { Text(stringResource(R.string.keep_editing)) } },
+    )
+}
+
+/** Narrow screens and large text: side-by-side controls are stacked instead. */
+@Composable
+fun isCompact(): Boolean = LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale > 1.3f
+
+/** Buttons side by side, or one below the other where their words would be cut. */
+@Composable
+fun ButtonRow(vararg buttons: @Composable (Modifier) -> Unit) {
+    if (isCompact()) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        buttons.forEach { it(Modifier.fillMaxWidth().heightIn(min = 52.dp)) }
+    } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        buttons.forEach { it(Modifier.weight(1f).heightIn(min = 52.dp).fillMaxHeight()) }
+    }
+}
+
+val TightButton = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+
+/** The whole row, words included, is one switch or tick box. */
+@Composable
+fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, switch: Boolean = false) {
+    Row(
+        modifier.heightIn(min = 48.dp).toggleable(checked, enabled, if (switch) Role.Switch else Role.Checkbox, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (!switch) Checkbox(checked, null, enabled = enabled)
+        Text(label, if (switch) Modifier.weight(1f) else Modifier)
+        if (switch) Switch(checked, null, enabled = enabled)
+    }
+}
+
+/** Standard page: title bar, optional back and a scrolling column (or a custom body). With [dirty], leaving asks first. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Page(
@@ -35,14 +84,25 @@ fun Page(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     scroll: Boolean = true,
+    dirty: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val unsaved = LocalUnsaved.current
+    if (dirty) {
+        BackHandler { asking = true }
+        DisposableEffect(unsaved) {
+            unsaved.dirty = true
+            onDispose { unsaved.dirty = false }
+        }
+    }
+    if (asking && onBack != null) DiscardDialog({ asking = false; onBack() }) { asking = false }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(title, maxLines = 2) },
+            title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
             navigationIcon = {
                 if (onBack != null) {
-                    IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
+                    IconButton(onClick = { if (dirty) asking = true else onBack() }) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
                 }
             },
             actions = actions,
@@ -72,7 +132,7 @@ fun SectionCard(title: String? = null, modifier: Modifier = Modifier, content: @
 /** Two columns, stacked on narrow screens or large fonts. */
 @Composable
 fun KeyValue(label: String, value: String, highlight: Boolean = false) {
-    val stacked = LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale > 1.3f
+    val stacked = isCompact()
     val style = MaterialTheme.typography.bodyLarge
     val weight = if (highlight) FontWeight.Bold else FontWeight.Normal
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -245,5 +305,19 @@ fun ErrorText(text: String?) {
 fun Empty(text: String, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
         Text(text, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** What a paged list shows while it has no rows: still loading, failed (with a retry) or really [empty]. */
+@Composable
+fun ListState(rows: androidx.paging.compose.LazyPagingItems<*>, empty: String) {
+    if (rows.itemCount > 0) return
+    when (rows.loadState.refresh) {
+        is androidx.paging.LoadState.Error -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+            Empty(stringResource(R.string.load_failed))
+            OutlinedButton({ rows.retry() }) { Text(stringResource(R.string.retry)) }
+        }
+        is androidx.paging.LoadState.Loading -> Empty(stringResource(R.string.loading))
+        else -> Empty(empty)
     }
 }

@@ -2,6 +2,8 @@ package com.stockregister.app.port
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.system.Os
+import android.system.OsConstants
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.stockregister.app.data.AppDatabase
@@ -9,6 +11,7 @@ import com.stockregister.app.stock.Reconciler
 import com.stockregister.app.sys.Photos
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
@@ -38,13 +41,31 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
 
     companion object {
         private const val FORMAT = 1
-        private const val MAX_BYTES = 500L * 1024 * 1024
-        private const val MAX_ENTRIES = 20_000
+        private const val MAX_ENTRIES = 100_000
+        private const val MAX_MANIFEST = 20L * 1024 * 1024
+        private const val SPARE_SPACE = 50L * 1024 * 1024
+        private const val SPACE_STEP = 1L shl 22
+
+        /** Set while files are being swapped; nothing else may open the database until the app restarts. */
+        @Volatile var restoring = false
         private val tables = setOf(
             "item", "location", "unit", "receipt", "packet", "stock_op", "movement", "balance", "count_session",
             "count_line", "label", "template", "audit_log", "alert_state", "import_log", "setting",
             "room_master_table", "android_metadata", "sqlite_sequence",
         )
+    }
+
+    private fun write(file: File, block: (OutputStream) -> Unit) = FileOutputStream(file).use {
+        block(it)
+        it.fd.sync()
+    }
+
+    /** Makes renames and deletions inside [dir] survive a power cut. */
+    private fun syncDir(dir: File) {
+        runCatching {
+            val fd = Os.open(dir.path, OsConstants.O_RDONLY, 0)
+            try { Os.fsync(fd) } finally { Os.close(fd) }
+        }
     }
 
     private fun hex(digest: MessageDigest) = digest.digest().joinToString("") { "%02x".format(it) }
@@ -67,13 +88,20 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
         return BackupCounts(count("item"), count("receipt"), count("movement"), photos)
     }
 
-    /** A consistent single-file copy: holding the write lock stops any change while the files are copied. */
-    private suspend fun snapshot(db: AppDatabase, target: File) {
+    /**
+     * A consistent single-file copy: holding the write lock stops any change while the files are copied.
+     * Returns the photos that this copy refers to; replaced photos are left out.
+     */
+    private suspend fun snapshot(db: AppDatabase, target: File): List<File> {
         val source = File(db.openHelper.writableDatabase.path!!)
-        db.withTransaction {
+        val photos = db.withTransaction {
+            val named = db.items().photos().toSet()
+            val templates = db.master().templateSpecs()
             source.copyTo(target, overwrite = true)
             val wal = File(source.path + "-wal")
             if (wal.exists()) wal.copyTo(File(target.path + "-wal"), overwrite = true)
+            Photos.dir(context).listFiles().orEmpty()
+                .filter { file -> file.isFile && (file.name in named || templates.any { file.name in it }) }.sortedBy { it.name }
         }
         SQLiteDatabase.openDatabase(target.path, null, SQLiteDatabase.OPEN_READWRITE).use { copy ->
             copy.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
@@ -81,14 +109,16 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
         }
         File(target.path + "-wal").delete()
         File(target.path + "-shm").delete()
+        return photos
     }
 
     suspend fun create(db: AppDatabase, out: OutputStream) {
         work.mkdirs()
         val copy = File(work, "snapshot.db")
         try {
-            snapshot(db, copy)
-            val photos = Photos.dir(context).listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }
+            val photos = snapshot(db, copy)
+            // Never write a file that this app would later refuse to restore.
+            if (photos.size + 2 > MAX_ENTRIES) throw BadBackup(BadBackup.Reason.TOO_LARGE)
             val files = listOf("stock.db" to copy) + photos.map { "photos/${it.name}" to it }
             val counts = counts(db, photos.size)
             val manifest = JSONObject()
@@ -124,13 +154,16 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
                 val name = entry.name
                 val allowed = name == "manifest.json" || name == "stock.db" || Regex("""photos/[A-Za-z0-9-]{1,64}\.jpg""").matches(name)
                 if (!allowed) throw BadBackup(BadBackup.Reason.NOT_A_BACKUP)
-                File(staging, name).outputStream().use { out ->
+                write(File(staging, name)) { out ->
+                    var size = 0L
                     while (true) {
                         val n = zip.read(buffer)
                         if (n < 0) break
                         total += n
-                        if (total > MAX_BYTES) throw BadBackup(BadBackup.Reason.TOO_LARGE)
-                        if (total % (1 shl 22) < n && staging.usableSpace < 20L * 1024 * 1024) throw BadBackup(BadBackup.Reason.NO_SPACE)
+                        size += n
+                        if (name == "manifest.json" && size > MAX_MANIFEST) throw BadBackup(BadBackup.Reason.TOO_LARGE)
+                        // Free space is the only limit on size: a backup made here must always be restorable.
+                        if (total % SPACE_STEP < n && staging.usableSpace < SPARE_SPACE) throw BadBackup(BadBackup.Reason.NO_SPACE)
                         out.write(buffer, 0, n)
                     }
                 }
@@ -174,6 +207,9 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
         } catch (e: BadBackup) {
             staging.deleteRecursively()
             throw e
+        } catch (e: OutOfMemoryError) {
+            staging.deleteRecursively()
+            throw BadBackup(BadBackup.Reason.TOO_LARGE)
         } catch (e: Exception) {
             staging.deleteRecursively()
             throw BadBackup(BadBackup.Reason.DAMAGED)
@@ -219,7 +255,8 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
         current.close()
         rollback.deleteRecursively()
         rollback.mkdirs()
-        journal.writeText("swap")
+        write(journal) { it.write("swap".toByteArray()) }
+        listOf(staging, File(staging, "photos"), work, context.filesDir).forEach(::syncDir)
         checkpoint(SwapStep.JOURNAL)
         return try {
             // The log goes with its database: another connection may have blocked the checkpoint above.
@@ -227,13 +264,16 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
             move(liveDb, File(rollback, "stock.db"))
             move(Photos.dir(context), File(rollback, "photos"))
             checkpoint(SwapStep.OLD_MOVED)
+            sidecars(liveDb).forEach { it.delete() }
             move(staged, liveDb)
             move(File(staging, "photos"), Photos.dir(context))
             checkpoint(SwapStep.NEW_MOVED)
             verify(liveDb, 0)
             checkpoint(SwapStep.VERIFIED)
-            // Deleting the journal is the commit point.
+            listOf(liveDb.parentFile!!, Photos.dir(context), context.filesDir, rollback).forEach(::syncDir)
+            // Deleting the journal is the commit point. It must reach the disk before the old data goes.
             journal.delete()
+            syncDir(work)
             work.deleteRecursively()
             true
         } catch (e: InterruptedException) {
@@ -245,7 +285,7 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
     }
 
     /** Must run before the database is opened. An unfinished restore is undone. */
-    fun recover() {
+    fun recover(stopAfterDatabase: Boolean = false) {
         if (!journal.exists()) {
             work.deleteRecursively() // a staged backup that was never confirmed
             return
@@ -256,8 +296,10 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
             // The live path now holds the new database, or nothing: drop it before its log can be mistaken for ours.
             sidecars(liveDb).forEach { it.delete() }
             liveDb.delete()
-            oldLogs.forEach { move(it, File(it.path.replaceFirst(oldDb.path, liveDb.path))) }
+            // Database first: if this stops here, the next start finds only the logs left and brings them back too.
             move(oldDb, liveDb)
+            if (stopAfterDatabase) throw InterruptedException("recover")
+            oldLogs.forEach { move(it, File(it.path.replaceFirst(oldDb.path, liveDb.path))) }
         } else {
             // Stopped before the database itself moved, or after it was already put back.
             oldLogs.forEach { move(it, File(it.path.replaceFirst(oldDb.path, liveDb.path))) }
@@ -265,7 +307,9 @@ class Backup(private val context: Context, private val dbName: String = AppDatab
         // The old photo folder was moved only after the old database, so its presence is reliable.
         val oldPhotos = File(rollback, "photos")
         if (oldPhotos.exists()) move(oldPhotos, Photos.dir(context))
+        listOf(liveDb.parentFile!!, context.filesDir).forEach(::syncDir)
         journal.delete()
+        syncDir(work)
         staging.deleteRecursively()
         rollback.deleteRecursively()
     }

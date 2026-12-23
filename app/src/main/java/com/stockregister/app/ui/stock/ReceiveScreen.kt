@@ -27,6 +27,7 @@ import com.stockregister.app.stock.StockError
 import com.stockregister.app.ui.*
 import com.stockregister.app.ui.components.*
 import com.stockregister.app.ui.inventory.CustomFields
+import com.stockregister.app.ui.inventory.likeEscape
 import com.stockregister.app.ui.inventory.writeCustom
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -39,15 +40,20 @@ fun unitsFor(item: Item, all: List<String>): List<String> =
 fun ItemChooser(onDismiss: () -> Unit, onPick: (Item) -> Unit) {
     val graph = LocalGraph.current
     var q by remember { mutableStateOf("") }
-    val found by produceState(emptyList<Item>(), q) { value = graph.db.items().search(q.trim()) }
+    val nav = LocalNav.current
+    val found by produceState<List<Item>?>(null, q) { value = graph.db.items().search(likeEscape(q)) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.select_item)) },
         text = {
             Column {
-                Field(q, { q = it }, stringResource(R.string.search_hint))
+                Field(q, { q = it }, stringResource(R.string.search_items))
+                if (found?.isEmpty() == true) {
+                    Text(stringResource(R.string.empty_inventory), Modifier.padding(vertical = 12.dp))
+                    OutlinedButton({ onDismiss(); nav.navigate("itemForm") }) { Text(stringResource(R.string.add_item)) }
+                }
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    items(found, key = { it.id }) {
+                    items(found.orEmpty(), key = { it.id }) {
                         Column(Modifier.fillMaxWidth().clickable { onPick(it) }.padding(vertical = 12.dp)) {
                             Text(it.name)
                             Text("${it.code} · ${it.baseUnit}", style = MaterialTheme.typography.bodySmall)
@@ -71,7 +77,9 @@ fun NewLocationButton(onCreated: (String) -> Unit) {
 fun LocationDialog(start: Location, onDismiss: () -> Unit, onSaved: (String) -> Unit) {
     val graph = LocalGraph.current
     val scope = rememberCoroutineScope()
-    var value by remember { mutableStateOf(start) }
+    var typed by rememberSaveable { mutableStateOf(listOf(start.name, start.store, start.room, start.rack, start.shelf, start.bin)) }
+    fun set(at: Int, text: String) { typed = typed.toMutableList().also { it[at] = text } }
+    val value = start.copy(name = typed[0], store = typed[1], room = typed[2], rack = typed[3], shelf = typed[4], bin = typed[5])
     var error by remember { mutableStateOf<com.stockregister.app.data.MasterError?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -79,12 +87,12 @@ fun LocationDialog(start: Location, onDismiss: () -> Unit, onSaved: (String) -> 
         text = {
             LazyColumn {
                 item {
-                    Field(value.name, { value = value.copy(name = it) }, stringResource(R.string.loc_name), tag = "location_name")
-                    Field(value.store, { value = value.copy(store = it) }, stringResource(R.string.loc_store))
-                    Field(value.room, { value = value.copy(room = it) }, stringResource(R.string.loc_room))
-                    Field(value.rack, { value = value.copy(rack = it) }, stringResource(R.string.loc_rack))
-                    Field(value.shelf, { value = value.copy(shelf = it) }, stringResource(R.string.loc_shelf))
-                    Field(value.bin, { value = value.copy(bin = it) }, stringResource(R.string.loc_bin))
+                    Field(value.name, { set(0, it) }, stringResource(R.string.loc_name), tag = "location_name")
+                    Field(value.store, { set(1, it) }, stringResource(R.string.loc_store))
+                    Field(value.room, { set(2, it) }, stringResource(R.string.loc_room))
+                    Field(value.rack, { set(3, it) }, stringResource(R.string.loc_rack))
+                    Field(value.shelf, { set(4, it) }, stringResource(R.string.loc_shelf))
+                    Field(value.bin, { set(5, it) }, stringResource(R.string.loc_bin))
                     ErrorText(error?.let { masterErrorText(it) })
                 }
             }
@@ -104,7 +112,8 @@ fun LocationDialog(start: Location, onDismiss: () -> Unit, onSaved: (String) -> 
 }
 
 @Composable
-fun ReceiveScreen(startItemId: String?) {
+/** The seeds come from another phone's label; the user still enters the quantity and confirms. */
+fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String = "", seedExpiry: String = "") {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val submit: SubmitViewModel = viewModel()
@@ -118,12 +127,12 @@ fun ReceiveScreen(startItemId: String?) {
     var unit by rememberSaveable { mutableStateOf("") }
     var received by rememberSaveable { mutableStateOf(graph.today()) }
     var location by rememberSaveable { mutableStateOf(UNASSIGNED_LOCATION_ID) }
-    var expiry by rememberSaveable { mutableStateOf("") }
-    var more by rememberSaveable { mutableStateOf(false) }
+    var expiry by rememberSaveable { mutableStateOf(seedExpiry) }
+    var more by rememberSaveable { mutableStateOf(seedBatch.isNotEmpty() || seedMfg.isNotEmpty()) }
     var supplier by rememberSaveable { mutableStateOf("") }
     var reference by rememberSaveable { mutableStateOf("") }
-    var batch by rememberSaveable { mutableStateOf("") }
-    var mfg by rememberSaveable { mutableStateOf("") }
+    var batch by rememberSaveable { mutableStateOf(seedBatch) }
+    var mfg by rememberSaveable { mutableStateOf(seedMfg) }
     var serials by rememberSaveable { mutableStateOf("") }
     var custom by rememberSaveable { mutableStateOf(listOf<String>()) }
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -174,7 +183,9 @@ fun ReceiveScreen(startItemId: String?) {
         }
     }
 
-    Page(stringResource(R.string.receive), onBack = { nav.popBackStack() }) {
+    val dirty = listOf(quantity, supplier, reference, serials).any { it.isNotBlank() } || batch != seedBatch || mfg != seedMfg ||
+        expiry != seedExpiry || custom.any { it.isNotBlank() }
+    Page(stringResource(R.string.receive), onBack = { nav.popBackStack() }, dirty = dirty) {
         OutlinedCard(onClick = { choosing = true }, modifier = Modifier.fillMaxWidth().testTag("choose_item")) {
             Column(Modifier.padding(16.dp)) {
                 Text(stringResource(R.string.field_item), style = MaterialTheme.typography.labelMedium)

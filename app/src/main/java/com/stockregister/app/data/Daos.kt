@@ -27,23 +27,14 @@ LEFT JOIN packet p ON p.id = b.packetKey
 private const val LEDGER = """
 SELECT m.*, o.type, o.at, o.localDate, o.reference AS opReference, o.party, o.reason,
   EXISTS(SELECT 1 FROM stock_op x WHERE x.reversesOpId = o.id) AS reversed,
-  i.name AS itemName, i.code AS itemCode, i.baseUnit, i.category, r.batch, f.name AS fromName, t.name AS toName
+  i.name AS itemName, i.code AS itemCode, i.baseUnit, i.category, r.batch, f.name AS fromName, t.name AS toName, p.serial AS packetSerial
 FROM movement m
 JOIN stock_op o ON o.id = m.opId
 JOIN item i ON i.id = m.itemId
 JOIN receipt r ON r.id = m.receiptId
 LEFT JOIN location f ON f.id = m.fromLocationId
 LEFT JOIN location t ON t.id = m.toLocationId
-"""
-
-private const val LEDGER_FILTER = """
-WHERE o.localDate BETWEEN :from AND :to
-  AND (:itemId = '' OR m.itemId = :itemId)
-  AND (:category = '' OR i.category = :category)
-  AND (:batch = '' OR r.batch = :batch)
-  AND (:type = '' OR o.type = :type)
-  AND (:locationId = '' OR m.fromLocationId = :locationId OR m.toLocationId = :locationId)
-ORDER BY m.seq DESC
+LEFT JOIN packet p ON p.id = m.packetId
 """
 
 /** filter: ALL, ARCHIVED, LOW, ZERO, EXPIRING, EXPIRED, IN_STOCK. sort: NAME, CODE, QTY, EXPIRY. */
@@ -57,7 +48,7 @@ GROUP BY i.id
 HAVING :filter IN ('ALL', 'ARCHIVED')
   OR (:filter = 'LOW' AND i.minMicro > 0 AND availableMicro > 0 AND availableMicro <= i.minMicro)
   OR (:filter = 'ZERO' AND availableMicro = 0)
-  OR (:filter = 'IN_STOCK' AND onHandMicro > 0)
+  OR (:filter = 'IN_STOCK' AND availableMicro > 0)
   OR (:filter = 'EXPIRING' AND nextExpiry IS NOT NULL AND nextExpiry <= :soon)
   OR (:filter = 'EXPIRED' AND expiredMicro > 0)
 ORDER BY
@@ -74,11 +65,14 @@ interface ItemDao {
     @Query("SELECT * FROM item WHERE id = :id") suspend fun get(id: String): Item?
     @Query("SELECT * FROM item WHERE code = :code COLLATE NOCASE") suspend fun byCode(code: String): Item?
     @Query("SELECT * FROM item WHERE name = :name COLLATE NOCASE AND archived = 0") suspend fun byName(name: String): List<Item>
-    @Query("SELECT * FROM item WHERE archived = 0 AND (name LIKE '%' || :q || '%' OR code LIKE '%' || :q || '%') ORDER BY name COLLATE NOCASE LIMIT 50")
+    @Query("SELECT * FROM item WHERE archived = 0 AND (name LIKE '%' || :q || '%' ESCAPE '\\' OR code LIKE '%' || :q || '%' ESCAPE '\\') ORDER BY name COLLATE NOCASE LIMIT 50")
     suspend fun search(q: String): List<Item>
     @Query("SELECT * FROM item ORDER BY name COLLATE NOCASE") suspend fun all(): List<Item>
     @Query("SELECT DISTINCT category FROM item WHERE category <> '' ORDER BY category") fun categories(): Flow<List<String>>
-    @Query("SELECT code FROM item WHERE code LIKE 'INV-%'") suspend fun autoCodes(): List<String>
+    /** Highest automatic code number in use. */
+    @Query("SELECT COALESCE(MAX(CAST(SUBSTR(code, 5) AS INTEGER)), 0) FROM item WHERE code LIKE 'INV-_%' AND SUBSTR(code, 5) NOT GLOB '*[^0-9]*' AND LENGTH(code) < 20")
+    suspend fun maxAutoCode(): Long
+    @Query("SELECT photo FROM item WHERE photo IS NOT NULL") suspend fun photos(): List<String>
 
     @Transaction @Query(FILTERED)
     fun page(today: String, soon: String, q: String, category: String, filter: String, sort: String): PagingSource<Int, ItemSummary>
@@ -112,6 +106,7 @@ interface MasterDao {
 
     @Upsert suspend fun putTemplate(template: Template)
     @Query("SELECT * FROM template ORDER BY name") fun templates(): Flow<List<Template>>
+    @Query("SELECT specJson FROM template") suspend fun templateSpecs(): List<String>
     @Query("DELETE FROM template WHERE id = :id") suspend fun deleteTemplate(id: String)
 
     @Query("SELECT COUNT(*) FROM alert_state WHERE recordId = :recordId AND kind = :kind AND threshold = :threshold")
@@ -137,10 +132,14 @@ interface StockDao {
     @Query("SELECT * FROM receipt WHERE id = :id") suspend fun receipt(id: String): Receipt?
     @Query("SELECT * FROM receipt WHERE itemId = :itemId ORDER BY receivedDate DESC, createdAt DESC") suspend fun receipts(itemId: String): List<Receipt>
 
+    @Query("SELECT DISTINCT batch FROM receipt WHERE batch <> '' ORDER BY batch COLLATE NOCASE") suspend fun batches(): List<String>
+
     @Insert suspend fun insertPacket(packet: Packet)
     @Query("SELECT * FROM packet WHERE id = :id") suspend fun packet(id: String): Packet?
     @Query("SELECT * FROM packet WHERE receiptId = :receiptId ORDER BY serial") suspend fun packets(receiptId: String): List<Packet>
-    @Query("SELECT p.* FROM packet p JOIN receipt r ON r.id = p.receiptId WHERE r.itemId = :itemId AND p.serial = :serial")
+    /** Packets of a reversed receipt are left out, so the same IDs can be received again correctly. */
+    @Query("SELECT p.* FROM packet p JOIN receipt r ON r.id = p.receiptId WHERE r.itemId = :itemId AND p.serial = :serial " +
+        "AND NOT EXISTS(SELECT 1 FROM movement m JOIN stock_op o ON o.id = m.opId AND o.type = 'RECEIVE' JOIN stock_op x ON x.reversesOpId = o.id WHERE m.receiptId = p.receiptId)")
     suspend fun packetsBySerial(itemId: String, serial: String): List<Packet>
 
     @Insert suspend fun insertOp(op: StockOp)
@@ -163,6 +162,7 @@ interface StockDao {
     suspend fun balance(receiptId: String, locationId: String, packetKey: String, status: StockStatus): Balance?
     @Upsert suspend fun putBalance(balance: Balance)
     @Delete suspend fun deleteBalance(balance: Balance)
+    @Query("SELECT COALESCE(SUM(qtyMicro), 0) FROM balance WHERE itemId = :itemId") suspend fun onHand(itemId: String): Long
     @Query("SELECT * FROM balance") suspend fun allBalances(): List<Balance>
     @Query("""
         SELECT receiptId, locationId, packetKey, status, SUM(q) AS qtyMicro FROM (
@@ -180,8 +180,9 @@ interface StockDao {
     @Query("$STOCK WHERE b.locationId = :locationId") suspend fun stockAt(locationId: String): List<StockRow>
     @Query("$STOCK ORDER BY b.itemId, r.expiryDate") suspend fun allStock(): List<StockRow>
 
-    @Query(LEDGER + LEDGER_FILTER)
-    fun ledgerPage(from: String, to: String, itemId: String, category: String, batch: String, locationId: String, type: String): PagingSource<Int, LedgerRow>
+    @Query("$LEDGER ORDER BY m.seq DESC") fun ledgerAll(): PagingSource<Int, LedgerRow>
+    @Query("$LEDGER WHERE m.itemId = :itemId ORDER BY m.seq DESC") fun ledgerOfItem(itemId: String): PagingSource<Int, LedgerRow>
+    @Query("$LEDGER WHERE o.localDate = :date AND o.type = :type ORDER BY m.seq DESC") fun ledgerOn(date: String, type: OpType): PagingSource<Int, LedgerRow>
     /** Newest first, below [before]. Read in parts: one large cursor re-runs the query for every window it fills.
      *  The unary + keeps SQLite walking movements by seq instead of sorting every operation for each part. */
     @Query("$LEDGER WHERE m.seq < :before AND +o.localDate BETWEEN :from AND :to AND (:itemId = '' OR m.itemId = :itemId) " +
@@ -206,5 +207,13 @@ interface CountDao {
     @Query("SELECT * FROM count_session WHERE state = 'DRAFT' ORDER BY createdAt DESC") fun drafts(): Flow<List<CountSession>>
     @Query("SELECT * FROM count_session ORDER BY createdAt DESC") suspend fun sessions(): List<CountSession>
     @Upsert suspend fun putLine(line: CountLine)
+    @Query("UPDATE count_line SET countedMicro = :countedMicro WHERE sessionId = :sessionId AND receiptId = :receiptId AND packetKey = :packetKey AND status = :status")
+    suspend fun setCounted(sessionId: String, receiptId: String, packetKey: String, status: StockStatus, countedMicro: Long?)
+    @Query("""
+        SELECT c.*, i.name AS itemName, i.baseUnit, i.`precision`, r.batch, p.serial AS packetSerial
+        FROM count_line c JOIN receipt r ON r.id = c.receiptId JOIN item i ON i.id = r.itemId LEFT JOIN packet p ON p.id = c.packetKey
+        WHERE c.sessionId = :sessionId ORDER BY i.name COLLATE NOCASE, r.batch, r.receivedDate, c.receiptId, p.serial, c.status
+    """)
+    suspend fun rows(sessionId: String): List<CountRow>
     @Query("SELECT * FROM count_line WHERE sessionId = :sessionId") suspend fun lines(sessionId: String): List<CountLine>
 }

@@ -45,6 +45,17 @@ data class LedgerRow(
     val batch: String,
     val fromName: String?,
     val toName: String?,
+    val packetSerial: String?,
+)
+
+/** A count line with what the count screen shows. */
+data class CountRow(
+    @Embedded val line: CountLine,
+    val itemName: String,
+    val baseUnit: String,
+    val precision: Int,
+    val batch: String,
+    val packetSerial: String?,
 )
 
 data class BucketTotal(val receiptId: String, val locationId: String, val packetKey: String, val status: StockStatus, val qtyMicro: Long)

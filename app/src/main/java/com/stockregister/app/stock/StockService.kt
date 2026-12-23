@@ -37,6 +37,10 @@ class StockService(private val db: AppDatabase, private val clock: AppClock = Ap
         checkUnitPrecision(r.unit, r.enteredMicro, item)
         val base = Qty.convert(r.enteredMicro, factor) ?: reject(StockError.TooPrecise)
         if (!Qty.fitsPrecision(base, item.precision)) reject(StockError.TooPrecise)
+        // A packet that could never be moved on its own must not be received.
+        if (r.unit == Units.PACKET && !Qty.fitsPrecision(factor, item.precision)) reject(StockError.TooPrecise)
+        // Keeps every total far below what a database sum can hold.
+        if (base > Qty.MAX_ENTRY || dao.onHand(item.id) > MAX_ON_HAND - base) reject(StockError.InvalidQuantity)
         if (!isIsoDate(r.receivedDate) || r.mfgDate?.let(::isIsoDate) == false || r.expiryDate?.let(::isIsoDate) == false) {
             reject(StockError.InvalidDate)
         }
@@ -55,7 +59,7 @@ class StockService(private val db: AppDatabase, private val clock: AppClock = Ap
             supplier = r.supplier.trim(), reference = r.reference.trim(), batch = r.batch.trim(),
             mfgDate = r.mfgDate, expiryDate = r.expiryDate, enteredMicro = r.enteredMicro, enteredUnit = r.unit,
             factorMicro = factor, baseMicro = base,
-            packMicro = if (r.unit == Units.PACKET && item.baseUnit != Units.PACKET) factor else item.packMicro,
+            packMicro = if (r.unit == Units.PACKET && item.baseUnit != Units.PACKET) factor else null,
             customJson = r.customJson, createdAt = now, updatedAt = now,
         )
         dao.insertReceipt(receipt)
@@ -206,8 +210,16 @@ class StockService(private val db: AppDatabase, private val clock: AppClock = Ap
     /** Appends a movement and updates both buckets. Call only inside a transaction. */
     internal suspend fun apply(m: Movement) {
         dao.insertMovement(m)
+        if (m.fromLocationId == null) unarchive(m.itemId)
         if (m.fromLocationId != null) adjust(m, m.fromLocationId, m.fromStatus!!, -m.qtyMicro)
         if (m.toLocationId != null) adjust(m, m.toLocationId, m.toStatus!!, m.qtyMicro)
+    }
+
+    /** Stock coming back to an archived item brings the item back, so it can never be hidden. */
+    private suspend fun unarchive(itemId: String) {
+        val item = db.items().get(itemId)?.takeIf { it.archived } ?: return
+        db.items().update(item.copy(archived = false, updatedAt = clock.now()))
+        db.master().insertAudit(AuditLog(at = clock.now(), entity = "item", entityId = itemId, field = "archived", oldValue = "true", newValue = "false"))
     }
 
     private suspend fun adjust(m: Movement, locationId: String, status: StockStatus, delta: Long) {
@@ -228,6 +240,7 @@ class StockService(private val db: AppDatabase, private val clock: AppClock = Ap
     private fun newId() = UUID.randomUUID().toString()
 
     companion object {
+        private const val MAX_ON_HAND = 1_000 * Qty.MAX_ENTRY
         val MOVE_TYPES = setOf(OpType.ISSUE, OpType.TRANSFER, OpType.QUARANTINE, OpType.RELEASE, OpType.DAMAGE, OpType.DISPOSE)
         val REASON_REQUIRED = setOf(OpType.RELEASE, OpType.DAMAGE, OpType.DISPOSE)
     }

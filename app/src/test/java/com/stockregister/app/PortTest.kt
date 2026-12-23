@@ -216,6 +216,64 @@ class PortTest {
         after.db.close()
     }
 
+    /** Power lost again while the first interruption was being repaired. */
+    @Test fun interruptedRepairIsFinishedAtTheNextStart() = runBlocking {
+        val (live, file, _) = setUpBackup()
+        val path = f.context.getDatabasePath(name)
+        Backup(f.context, name).stage(file.inputStream())
+        val expected = live.total()
+        val oldDb = path.readBytes()
+        val oldLog = File(path.path + "-wal").readBytes()
+        assertTrue(runCatching { Backup(f.context, name).apply(live.db, stopAt = SwapStep.NEW_MOVED) }.isFailure)
+        val rollback = File(f.context.filesDir, "restore/rollback")
+        File(rollback, "stock.db").writeBytes(oldDb)
+        File(rollback, "stock.db-wal").writeBytes(oldLog)
+        assertTrue(runCatching { Backup(f.context, name).recover(stopAfterDatabase = true) }.isFailure)
+        Backup(f.context, name).recover()
+        val after = open()
+        assertEquals(expected, after.total())
+        assertEquals(0, Reconciler.mismatches(after.db))
+        after.db.close()
+    }
+
+    @Test fun repeatedImportSurvivesCorrectionsRenamesAndArchiving() = runBlocking {
+        val row = listOf("007", "1", "kg", "2026-12-01", "Store 01", "B1")
+        val twice = sheets(items, listOf(stockRows.first(), row, row))
+        assertTrue(importer.execute(planFor(twice)))
+        val item = f.db.items().byCode("007")!!
+        // Same rows after the batch was corrected: nothing new. A third identical row is a new delivery.
+        val receipt = f.db.stock().receipts(item.id).first()
+        f.master.editReceipt(receipt.id, "", "", "B1-corrected", null, null)
+        assertEquals(0, planFor(twice).newReceipts)
+        assertEquals(1, planFor(sheets(items, listOf(stockRows.first(), row, row, row))).newReceipts)
+
+        val byName = sheets(listOf(listOf("Name", "Unit"), listOf("Tea", "kg")), listOf(listOf("Item name", "Quantity", "Unit"), listOf("Tea", "2", "kg")))
+        val first = planFor(byName)
+        assertTrue(first.errors.toString(), importer.execute(first))
+        val tea = f.db.items().byName("Tea").single()
+        f.master.saveItem(com.stockregister.app.data.ItemDraft("Assam Tea", code = tea.code, baseUnit = "kg"), tea.id)
+        val renamed = planFor(byName)
+        assertEquals(renamed.errors.toString(), 0, renamed.newItems + renamed.newReceipts + renamed.errors.size)
+        f.issue(tea.id, "2", "kg")
+        assertTrue(f.master.setArchived(tea.id, true))
+        val archived = planFor(byName)
+        assertEquals(archived.errors.toString(), 0, archived.newItems + archived.newReceipts + archived.errors.size)
+    }
+
+    @Test fun aFloodOfRowsIsRefused() {
+        val rows = (1..XlsxReader.MAX_ROWS + 5).joinToString("") { "<row><c><v>1</v></c></row>" }
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z ->
+            listOf(
+                "xl/workbook.xml" to """<workbook xmlns:r="r"><sheets><sheet name="Items" sheetId="1" r:id="rId1"/></sheets></workbook>""",
+                "xl/_rels/workbook.xml.rels" to """<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>""",
+                "xl/worksheets/sheet1.xml" to "<worksheet><sheetData>$rows</sheetData></worksheet>",
+            ).forEach { z.putNextEntry(ZipEntry(it.first)); z.write(it.second.toByteArray()) }
+        }
+        val error = runCatching { XlsxReader.read(out.toByteArray().inputStream()) }.exceptionOrNull()
+        assertEquals(BadSpreadsheet.Reason.TOO_LARGE, (error as? BadSpreadsheet)?.reason)
+    }
+
     @Test fun hugeExponentInANumberIsRefused() {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z ->

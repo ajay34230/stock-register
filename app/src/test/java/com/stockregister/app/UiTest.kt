@@ -127,7 +127,8 @@ class UiTest {
         rule.waitUntil(10_000) {
             rule.onAllNodes(hasTestTag("decoded") and hasText("Quantity: 25", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
-        rule.onNodeWithTag("print").performScrollTo().assertIsEnabled()
+        // The buttons wait for a preview of exactly what is typed now.
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("print") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("fill_page").performScrollTo(); shot("17-paper")
         rule.onNodeWithTag("fill_page").performClick()
         await(hasText("Labels: 12", substring = true))

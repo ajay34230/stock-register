@@ -73,7 +73,7 @@ data class Receipt(
     val enteredUnit: String,
     val factorMicro: Long,
     val baseMicro: Long,
-    /** Item pack size frozen at receipt time, in base units. */
+    /** Pack size of stock received in packets, frozen at receipt time, in base units. Null for loose stock. */
     val packMicro: Long? = null,
     val customJson: String = "{}",
     val createdAt: Long,

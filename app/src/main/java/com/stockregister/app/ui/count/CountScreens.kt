@@ -1,6 +1,8 @@
 package com.stockregister.app.ui.count
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -14,7 +16,8 @@ import com.stockregister.app.qr.Resolution
 import com.stockregister.app.stock.CountService
 import androidx.compose.ui.platform.testTag
 import com.stockregister.app.core.Qty
-import com.stockregister.app.data.CountLine
+import com.stockregister.app.data.CountRow
+import com.stockregister.app.data.StockStatus
 import com.stockregister.app.data.CountSession
 import com.stockregister.app.data.CountState
 import com.stockregister.app.data.UNASSIGNED_LOCATION_ID
@@ -22,6 +25,8 @@ import com.stockregister.app.stock.CountResult
 import com.stockregister.app.ui.*
 import com.stockregister.app.ui.components.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 @Composable
@@ -46,16 +51,16 @@ fun CountHome() {
     }
 }
 
-private data class Line(val line: CountLine, val title: String, val unit: String, val precision: Int)
-
 @Composable
 fun CountScreen(sessionId: String) {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val submit: SubmitViewModel = viewModel()
-    val scope = rememberCoroutineScope()
     val opId = rememberSaveable { UUID.randomUUID().toString() }
-    var version by remember { mutableStateOf(0) }
+    /** Goes up when the stored lines changed by other means than typing here. */
+    var version by remember { mutableIntStateOf(0) }
+    // Saves run one after another and outlive this page, so the last digit typed is never lost.
+    val saving = remember { Mutex() }
     val scan by graph.countScan.collectAsState()
     var only by rememberSaveable { mutableStateOf(listOf<String>()) }
     var info by rememberSaveable { mutableStateOf("") }
@@ -67,7 +72,7 @@ fun CountScreen(sessionId: String) {
         val text = scan ?: return@LaunchedEffect
         graph.countScan.value = null
         val match = (QrPayload.parse(text) as? QrPayload.Parsed.Valid)?.let { graph.labels.resolve(it) } as? Resolution.Match
-        val result = match?.let { graph.counts.scan(sessionId, it.label) }
+        val result = match?.let { saving.withLock { graph.counts.scan(sessionId, it.label) } }
         only = when (result) {
             is CountService.Scan.EnterQuantity -> result.receiptIds.toList()
             is CountService.Scan.Counted -> listOf(result.receiptId)
@@ -83,75 +88,77 @@ fun CountScreen(sessionId: String) {
     }
     var notice by rememberSaveable { mutableStateOf<String?>(null) }
     var confirming by rememberSaveable { mutableStateOf(false) }
-    val session by produceState<CountSession?>(null, version) { value = graph.db.counts().session(sessionId) }
-    val lines by produceState<List<Line>?>(null, version) {
-        value = graph.db.counts().lines(sessionId).map { line ->
-            val receipt = graph.db.stock().receipt(line.receiptId)!!
-            val item = graph.db.items().get(receipt.itemId)!!
-            val packet = line.packetKey.takeIf { it.isNotEmpty() }?.let { graph.db.stock().packet(it)?.serial }
-            Line(line, listOfNotNull(item.name, receipt.batch.ifEmpty { null }, packet).joinToString(" · "), item.baseUnit, item.precision)
-        }.sortedBy { it.title }
+    var discarding by rememberSaveable { mutableStateOf(false) }
+    var session by remember { mutableStateOf<CountSession?>(null) }
+    var lines by remember { mutableStateOf<List<CountRow>?>(null) }
+    LaunchedEffect(version) {
+        saving.withLock {
+            session = graph.db.counts().session(sessionId)
+            lines = graph.db.counts().rows(sessionId)
+        }
     }
     val refreshed = stringResource(R.string.count_refreshed)
     val done = stringResource(R.string.count_done)
+    val saveFailed = stringResource(R.string.err_save)
 
-    Page(stringResource(R.string.stock_count), onBack = { nav.popBackStack() }) {
-        val list = lines ?: return@Page Empty(stringResource(R.string.loading))
-        if (list.isEmpty()) Empty(stringResource(R.string.count_empty))
-        ErrorText(notice)
-        if (session?.state == CountState.DRAFT && list.isNotEmpty()) {
-            FilledTonalButton({ nav.navigate("countScan/$sessionId") }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                Text(stringResource(R.string.count_scan))
-            }
+    fun type(row: CountRow, text: String) {
+        // An unreadable entry counts as "not counted"; an older number must never stay behind it.
+        val parsed = Qty.parse(text, row.precision)
+        lines = lines?.map { if (it.key == row.key) it.copy(line = it.line.copy(countedMicro = parsed)) else it }
+        graph.scope.launch {
+            val ok = runCatching { saving.withLock { graph.counts.setCounted(row.line, parsed) } }.getOrDefault(false)
+            if (!ok) graph.message.value = saveFailed
         }
-        scanTexts[info]?.let { Text(it, Modifier.testTag("scan_info"), style = MaterialTheme.typography.titleSmall) }
-        if (only.isNotEmpty()) TextButton({ only = emptyList(); info = "" }) { Text(stringResource(R.string.count_show_all)) }
-        list.filter { only.isEmpty() || it.line.receiptId in only }.forEach { row ->
-            val key = "${row.line.receiptId}/${row.line.packetKey}/${row.line.status}"
-            var text by rememberSaveable(key) { mutableStateOf(row.line.countedMicro?.let(Qty::format).orEmpty()) }
-            // A scan can fill in a line that was still blank.
-            LaunchedEffect(row.line.countedMicro) { if (text.isBlank()) row.line.countedMicro?.let { text = Qty.format(it) } }
-            val invalid = text.isNotBlank() && Qty.parse(text, row.precision) == null
-            SectionCard {
-                Text(row.title, style = MaterialTheme.typography.titleSmall)
-                Text(stringResource(R.string.count_expected, amount(row.line.expectedMicro, row.unit)))
-                Field(text, {
-                    text = it
-                    // An unreadable entry counts as "not counted"; an older number must never stay behind it.
-                    val parsed = Qty.parse(it, row.precision)
-                    scope.launch {
-                        graph.counts.setCounted(row.line, parsed)
-                        version++
+    }
+
+    Page(stringResource(R.string.stock_count), onBack = { nav.popBackStack() }, scroll = false) {
+        val list = lines ?: return@Page Empty(stringResource(R.string.loading))
+        val draft = session?.state == CountState.DRAFT
+        val shown = if (only.isEmpty()) list else list.filter { it.line.receiptId in only }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (list.isEmpty()) Empty(stringResource(R.string.count_empty))
+                    ErrorText(notice)
+                    if (draft && list.isNotEmpty()) {
+                        FilledTonalButton({ nav.navigate("countScan/$sessionId") }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                            Text(stringResource(R.string.count_scan))
+                        }
                     }
-                }, "${stringResource(R.string.count_counted)} (${row.unit})", number = true,
-                    error = if (invalid) stringResource(R.string.err_quantity) else null, tag = "count")
-                val counted = row.line.countedMicro
-                if (counted == null) {
-                    Text(stringResource(R.string.count_not), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else if (counted != row.line.expectedMicro) {
-                    val diff = counted - row.line.expectedMicro
-                    val sign = if (diff < 0) "−" else "+"
-                    Text(stringResource(R.string.count_variance, sign + amount(kotlin.math.abs(diff), row.unit)),
-                        color = MaterialTheme.colorScheme.error)
+                    if (list.isNotEmpty()) {
+                        Text(stringResource(R.string.count_progress, list.count { it.line.countedMicro != null }, list.size), style = MaterialTheme.typography.titleSmall)
+                    }
+                    scanTexts[info]?.let { Text(it, Modifier.testTag("scan_info"), style = MaterialTheme.typography.titleSmall) }
+                    if (only.isNotEmpty()) TextButton({ only = emptyList(); info = "" }) { Text(stringResource(R.string.count_show_all)) }
                 }
             }
-        }
-        if (session?.state == CountState.DRAFT) {
-            BigButton(stringResource(R.string.count_approve), { confirming = true }, enabled = !submit.busy)
-            TextButton({ scope.launch { graph.counts.cancel(sessionId); nav.popBackStack() } }) {
-                Text(stringResource(R.string.count_discard))
+            items(shown, key = { "$version/${it.key}" }) { row -> CountCard(row, draft) { type(row, it) } }
+            if (draft) item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BigButton(stringResource(R.string.count_approve), { confirming = true }, enabled = !submit.busy)
+                    TextButton({ discarding = true }, Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.count_discard), color = MaterialTheme.colorScheme.error)
+                    }
+                }
             }
         }
     }
 
+    if (discarding) {
+        ConfirmDialog(stringResource(R.string.count_discard), false, {
+            discarding = false
+            graph.scope.launch { saving.withLock { graph.counts.cancel(sessionId) } }
+            nav.popBackStack()
+        }, { discarding = false }) { Text(stringResource(R.string.count_discard_text)) }
+    }
     if (confirming) {
         val differing = lines.orEmpty().count { it.line.countedMicro != null && it.line.countedMicro != it.line.expectedMicro }
         val reason = stringResource(R.string.stock_count)
         ConfirmDialog(stringResource(R.string.count_approve), submit.busy, {
-            submit.submit({ graph.counts.approve(sessionId, opId, reason) }, { confirming = false }) { result ->
+            submit.submit({ saving.withLock { graph.counts.approve(sessionId, opId, reason) } }, { confirming = false }) { result ->
                 confirming = false
                 when (result) {
-                    CountResult.Refreshed -> { notice = refreshed; version++ }
+                    CountResult.Refreshed -> { notice = refreshed; only = emptyList(); version++ }
                     is CountResult.Posted, CountResult.NotDraft -> {
                         graph.message.value = done
                         nav.popBackStack()
@@ -160,6 +167,32 @@ fun CountScreen(sessionId: String) {
             }
         }, { confirming = false }) {
             Text(stringResource(R.string.count_approve_text, differing))
+        }
+    }
+}
+
+private val CountRow.key get() = "${line.receiptId}/${line.packetKey}/${line.status}"
+
+@Composable
+private fun CountCard(row: CountRow, enabled: Boolean, onType: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(row.line.countedMicro?.let(Qty::format).orEmpty()) }
+    val status = when (row.line.status) {
+        StockStatus.AVAILABLE -> null
+        StockStatus.QUARANTINE -> stringResource(R.string.status_quarantine)
+        StockStatus.DAMAGED -> stringResource(R.string.status_damaged)
+    }
+    SectionCard {
+        Text(listOfNotNull(row.itemName, row.batch.ifEmpty { null }, row.packetSerial, status).joinToString(" · "), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.count_expected, amount(row.line.expectedMicro, row.baseUnit)))
+        Field(text, { if (enabled) { text = it; onType(it) } }, "${stringResource(R.string.count_counted)} (${row.baseUnit})", number = true,
+            error = if (text.isNotBlank() && Qty.parse(text, row.precision) == null) stringResource(R.string.count_bad) else null, tag = "count")
+        val counted = row.line.countedMicro
+        if (counted == null) {
+            Text(stringResource(R.string.count_not), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (counted != row.line.expectedMicro) {
+            val diff = counted - row.line.expectedMicro
+            val sign = if (diff < 0) "−" else "+"
+            Text(stringResource(R.string.count_variance, sign + amount(kotlin.math.abs(diff), row.baseUnit)), color = MaterialTheme.colorScheme.error)
         }
     }
 }

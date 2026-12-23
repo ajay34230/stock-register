@@ -18,7 +18,7 @@ class ReminderTest {
     @After fun close() = f.db.close()
 
     private fun due(day: String) = runBlocking {
-        Reminders.due(f.db, LocalDate.parse(day), setOf(30, 7, 1), true, 0)
+        Reminders.due(f.db, LocalDate.parse(day), setOf(30, 7, 1), true, 0).also { Reminders.record(f.db, it) }
     }
 
     @Test fun eachWindowAndLowSpellIsReportedOnce() {
@@ -40,6 +40,16 @@ class ReminderTest {
         due("2026-12-22")
         f.issue(milk, "20", "L")
         assertTrue("Milk" in due("2026-12-22").low)
+    }
+
+    @Test fun aCorrectedExpiryDateIsRemindedAgain() = runBlocking {
+        val item = f.item("Curd", "L")
+        f.receive(item, "10", "L", expiry = "2026-12-23")
+        assertEquals(1, due("2026-12-22").expiring.size)
+        val r = f.db.stock().receipts(item).single()
+        f.master.editReceipt(r.id, "", "", "", null, "2027-06-23")
+        assertEquals(0, due("2026-12-22").expiring.size)
+        assertEquals(1, due("2027-06-22").expiring.size)
     }
 
     @Test fun deniedPermissionSendsNothingAndMarksNothing() = runBlocking {

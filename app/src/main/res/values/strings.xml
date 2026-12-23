@@ -68,7 +68,7 @@
     <string name="loading">Loading…</string>
     <string name="item_new">New item</string>
     <string name="item_edit">Edit item</string>
-    <string name="field_name">Name (nomenclature)</string>
+    <string name="field_name">Item name</string>
     <string name="field_unit">Unit</string>
     <string name="field_category">Category</string>
     <string name="field_minimum">Low stock level</string>
@@ -114,7 +114,7 @@
     <string name="resulting_balance">Balance after</string>
     <string name="quantity_base">Equals</string>
     <string name="done_received">Received %1$s</string>
-    <string name="done_moved">%1$s: %2$s saved</string>
+    <string name="done_moved">%1$s: %2$s – done</string>
     <string name="done_saved">Saved</string>
     <string name="err_quantity">Enter a quantity greater than zero.</string>
     <string name="err_precise">This quantity has too many decimals for this unit.</string>
@@ -226,7 +226,7 @@
     <string name="import_draft">Add as a new item</string>
     <string name="similar_items">Similar items already exist</string>
     <string name="import_note">This only creates the item. Stock is added by a separate receipt.</string>
-    <string name="key_name">Nomenclature</string>
+    <string name="key_name">Item name</string>
     <string name="key_quantity">Quantity</string>
     <string name="key_unit">Unit</string>
     <string name="key_received">Received</string>
@@ -417,4 +417,19 @@
     <string name="per_page">%1$d labels fit on one page</string>
     <string name="fill_page">Fill the page</string>
     <string name="err_page_size">Page sides must be 20 to 420 mm.</string>
+    <string name="discard_title">Discard what you typed?</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep editing</string>
+    <string name="count_discard_text">Discard this count? The quantities you entered will be lost.</string>
+    <string name="count_bad">Enter a valid number. Zero is allowed.</string>
+    <string name="count_progress">%1$d of %2$d counted</string>
+    <string name="field_packet">Packet ID</string>
+    <string name="return_held">Returned stock is kept aside until you release it.</string>
+    <string name="reverse_text">This entry will be undone by a new opposite entry. The original stays in the history.</string>
+    <string name="load_failed">Could not load. Try again.</string>
+    <string name="retry">Try again</string>
+    <string name="source_scanned">Scanned label only</string>
+    <string name="balance_at">After: %1$s</string>
+    <string name="search_items">Search items</string>
+    <string name="imp_no_sheet">Sheet not found: %1$s. This file has: %2$s. Use the blank Excel template.</string>
 </resources>

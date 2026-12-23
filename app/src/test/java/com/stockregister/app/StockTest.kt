@@ -205,4 +205,82 @@ class StockTest {
         assertEquals(f.q("25"), f.total(item))
         assertTrue(f.db.master().audit(r.id).any { it.field == "batch" && it.oldValue == "OLD" })
     }
+
+    private fun countLines(session: String) = runBlocking { f.db.counts().lines(session) }
+
+    @Test fun countSeesStockThatArrivedOrChangedStatusAfterItBegan() = runBlocking {
+        val item = f.item(); f.receive(item, "5", "kg", batch = "a")
+        val session = f.counts.start(UNASSIGNED_LOCATION_ID)
+        f.counts.setCounted(countLines(session).single(), f.q("5"))
+        f.receive(item, "2", "kg", batch = "late")
+        assertEquals(CountResult.Refreshed, f.counts.approve(session, f.id(), "count"))
+        assertEquals(2, countLines(session).size)
+
+        val first = f.rows(item).single { it.batch == "a" }
+        f.stock.move(f.id(), MoveRequest(OpType.DAMAGE, item, listOf(Portion(Allocation.bucketOf(first), f.q("1"))), "kg", reason = "torn"))
+        assertEquals(CountResult.Refreshed, f.counts.approve(session, f.id(), "count"))
+        val lines = countLines(session)
+        assertEquals(f.q("1"), lines.single { it.status == StockStatus.DAMAGED }.expectedMicro)
+        // What was counted before the change does not describe the shelf any more.
+        assertTrue(lines.filter { it.receiptId == first.balance.receiptId }.all { it.countedMicro == null })
+        assertEquals(CountResult.Posted(0), f.counts.approve(session, f.id(), "count"))
+        assertEquals(f.q("7"), f.total(item))
+        checkLedger()
+    }
+
+    @Test fun typingIntoAnOldCountLineNeverRestoresItsOldExpectedQuantity() = runBlocking {
+        val item = f.item(); f.receive(item, "5", "kg")
+        val session = f.counts.start(UNASSIGNED_LOCATION_ID)
+        val stale = countLines(session).single()
+        f.counts.setCounted(stale, f.q("5"))
+        f.issue(item, "1", "kg")
+        assertEquals(CountResult.Refreshed, f.counts.approve(session, f.id(), "count"))
+        assertTrue(f.counts.setCounted(stale, f.q("4")))
+        assertEquals(f.q("4"), countLines(session).single().expectedMicro)
+        assertEquals(CountResult.Posted(0), f.counts.approve(session, f.id(), "count"))
+        assertFalse("a posted count is closed", f.counts.setCounted(stale, f.q("9")))
+        checkLedger()
+    }
+
+    @Test fun stockComingBackReopensAnArchivedItem() = runBlocking {
+        val item = f.item(); f.receive(item, "2", "kg")
+        val op = f.id(); f.issue(item, "2", "kg", op)
+        assertTrue(f.master.setArchived(item, true))
+        assertTrue(f.stock.reverse(f.id(), op, "mistake") is PostResult.Posted)
+        assertFalse(f.db.items().get(item)!!.archived)
+        checkLedger()
+    }
+
+    @Test fun packetIdsCanBeUsedAgainAfterTheirReceiptIsReversed() = runBlocking {
+        val item = f.item(pack = "2.5")
+        val op = f.id()
+        f.stock.receive(op, ReceiveRequest(item, f.q("1"), "Packet", UNASSIGNED_LOCATION_ID, "2026-12-22", packetSerials = listOf("P1")))
+        assertTrue(f.stock.reverse(f.id(), op, "wrong") is PostResult.Posted)
+        assertTrue(f.receive(item, "1", "Packet", serials = listOf("P1")) is PostResult.Posted)
+        checkLedger()
+    }
+
+    @Test fun packSizeRaisesPrecisionAndHugeAmountsAreRefused() = runBlocking {
+        val item = f.item(pack = "0.0125")
+        assertTrue(f.receive(item, "1", "Packet") is PostResult.Posted)
+        assertEquals(f.q("0.0125"), f.total(item))
+        val drum = f.item("Drum", pack = "1000000")
+        assertEquals(StockError.InvalidQuantity, rejected(f.receive(drum, "1000000", "Packet")))
+        checkLedger()
+    }
+
+    /** "Automatic" and "all stock at" take only free stock that is not already at the destination. */
+    @Test fun automaticTransferLeavesHeldExpiredAndDestinationStockAlone() = runBlocking {
+        val item = f.item(); val store = f.location("Store 01")
+        f.receive(item, "5", "kg", batch = "good")
+        f.receive(item, "2", "kg", batch = "old", expiry = "2026-12-01")
+        f.receive(item, "3", "kg", at = store, batch = "there")
+        val rows = f.rows(item)
+        fun taken(key: String) = com.stockregister.app.ui.stock.usable(OpType.TRANSFER, key, rows, store, f.clock.date).map { it.batch }
+        assertEquals(listOf("good"), taken("auto"))
+        assertEquals(listOf("good"), taken("loc:$UNASSIGNED_LOCATION_ID"))
+        val old = rows.single { it.batch == "old" }
+        assertEquals("expired stock moves only when chosen itself", listOf("old"), taken(com.stockregister.app.ui.stock.rowKey(old)))
+        assertEquals(emptyList<String>(), taken("scan:batch:old"))
+    }
 }

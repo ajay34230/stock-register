@@ -41,10 +41,19 @@ class Reports(private val db: AppDatabase, private val context: Context) {
         R.string.col_expected, R.string.col_counted, R.string.col_difference,
     )
 
-    private fun table(type: ReportType, filter: ReportFilter, columns: List<Column>, rows: List<List<Cell>>): Table {
+    /** The filters in words, so a partial report can never pass for a full one. */
+    private suspend fun filters(f: ReportFilter): List<String> = buildList {
+        if (f.itemId.isNotEmpty()) add(s(R.string.field_item) + ": " + db.items().get(f.itemId)?.name.orEmpty())
+        if (f.category.isNotEmpty()) add(s(R.string.field_category) + ": " + f.category)
+        if (f.batch.isNotEmpty()) add(s(R.string.field_batch) + ": " + f.batch)
+        if (f.locationId.isNotEmpty()) add(s(R.string.field_location) + ": " + db.master().location(f.locationId)?.name.orEmpty())
+    }
+
+    private suspend fun table(type: ReportType, filter: ReportFilter, columns: List<Column>, rows: List<List<Cell>>): Table {
         val subtitle = buildList {
             add(s(R.string.generated_at, LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))))
             if (type.dated) add(s(R.string.period, filter.from.ifEmpty { "—" }, filter.to.ifEmpty { "—" }))
+            addAll(filters(filter))
         }
         return Table(s(type.title), subtitle, columns, rows)
     }
@@ -130,13 +139,19 @@ class Reports(private val db: AppDatabase, private val context: Context) {
         rows.reverse()
         val labels = OpType.entries.associateWith { s(opLabel(it)) }
         val yes = s(R.string.yes)
+        fun side(name: String?, status: StockStatus?) = when (status) {
+            StockStatus.QUARANTINE -> "$name (${s(R.string.status_quarantine)})"
+            StockStatus.DAMAGED -> "$name (${s(R.string.status_damaged)})"
+            else -> name.orEmpty()
+        }
         return table(type, f,
             cols(R.string.col_date, R.string.col_type, R.string.col_code, R.string.col_item, R.string.col_batch,
                 R.string.col_from, R.string.col_to, R.string.col_quantity, R.string.col_unit, R.string.col_party,
                 R.string.col_reference, R.string.col_reason, R.string.reversed_tag, numeric = numbers),
             rows.map {
-                listOf(text(it.localDate), text(labels.getValue(it.type)), text(it.itemCode), text(it.itemName), text(it.batch),
-                    text(it.fromName.orEmpty()), text(it.toName.orEmpty()), number(it.movement.qtyMicro), text(it.baseUnit),
+                listOf(text(it.localDate), text(labels.getValue(it.type)), text(it.itemCode), text(it.itemName),
+                    text(listOfNotNull(it.batch.ifEmpty { null }, it.packetSerial).joinToString(" · ")),
+                    text(side(it.fromName, it.movement.fromStatus)), text(side(it.toName, it.movement.toStatus)), number(it.movement.qtyMicro), text(it.baseUnit),
                     text(it.party), text(it.opReference), text(it.reason), text(if (it.reversed) yes else ""))
             })
     }

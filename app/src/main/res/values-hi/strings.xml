@@ -29,14 +29,14 @@
     <string name="filter_in_stock">उपलब्ध माल</string>
     <string name="filter_low">कम स्टॉक</string>
     <string name="filter_zero">स्टॉक समाप्त</string>
-    <string name="filter_expiring">जल्द समाप्ति</string>
+    <string name="filter_expiring">समाप्ति निकट</string>
     <string name="filter_expired">अवधि समाप्त</string>
     <string name="all_categories">सभी श्रेणियाँ</string>
     <string name="status_available">उपलब्ध</string>
     <string name="status_held">रोका हुआ</string>
     <string name="status_low">कम स्टॉक</string>
     <string name="status_zero">स्टॉक समाप्त</string>
-    <string name="status_expiring">जल्द समाप्ति</string>
+    <string name="status_expiring">समाप्ति निकट</string>
     <string name="status_expired">अवधि समाप्त</string>
     <string name="status_damaged">क्षतिग्रस्त</string>
     <string name="status_quarantine">अलग रखा</string>
@@ -68,7 +68,7 @@
     <string name="loading">लोड हो रहा है…</string>
     <string name="item_new">नई वस्तु</string>
     <string name="item_edit">वस्तु बदलें</string>
-    <string name="field_name">नाम (नामावली)</string>
+    <string name="field_name">वस्तु का नाम</string>
     <string name="field_unit">इकाई</string>
     <string name="field_category">श्रेणी</string>
     <string name="field_minimum">कम स्टॉक सीमा</string>
@@ -99,11 +99,11 @@
     <string name="field_reason">कारण</string>
     <string name="field_item">वस्तु</string>
     <string name="field_from">कहाँ से</string>
-    <string name="field_to">कहाँ तक</string>
+    <string name="field_to">कहाँ</string>
     <string name="unknown">अज्ञात</string>
     <string name="select_item">वस्तु चुनें</string>
     <string name="new_location">नया स्थान</string>
-    <string name="warn_expired">यह माल पहले ही अवधि समाप्त है। इसे जारी नहीं किया जा सकेगा।</string>
+    <string name="warn_expired">इस माल की अवधि पहले ही समाप्त हो चुकी है। इसे जारी नहीं किया जा सकेगा।</string>
     <string name="warn_batch">इस बैच की पिछली प्राप्ति में तिथियाँ अलग थीं। लेबल जाँचें।</string>
     <string name="warn_open_packet">इससे बंद पैकेट खुलेगा।</string>
     <string name="source_auto">स्वतः (पहले समाप्त होने वाला पहले)</string>
@@ -114,7 +114,7 @@
     <string name="resulting_balance">बाद में शेष</string>
     <string name="quantity_base">बराबर</string>
     <string name="done_received">%1$s प्राप्त हुआ</string>
-    <string name="done_moved">%1$s: %2$s सहेजा गया</string>
+    <string name="done_moved">%1$s: %2$s – दर्ज हुआ</string>
     <string name="done_saved">सहेजा गया</string>
     <string name="err_quantity">शून्य से अधिक मात्रा लिखें।</string>
     <string name="err_precise">इस इकाई के लिए दशमलव बहुत अधिक हैं।</string>
@@ -190,7 +190,7 @@
     <string name="loc_room">कमरा</string>
     <string name="loc_rack">रैक</string>
     <string name="loc_shelf">शेल्फ़</string>
-    <string name="loc_bin">खाना</string>
+    <string name="loc_bin">बिन</string>
     <string name="loc_name">नाम (या नीचे के भाग भरें)</string>
     <string name="unit_code">इकाई का नाम</string>
     <string name="unit_decimals">दशमलव की अनुमति</string>
@@ -226,7 +226,7 @@
     <string name="import_draft">नई वस्तु के रूप में जोड़ें</string>
     <string name="similar_items">मिलती-जुलती वस्तुएँ पहले से हैं</string>
     <string name="import_note">इससे केवल वस्तु बनती है। स्टॉक अलग प्राप्ति से जुड़ता है।</string>
-    <string name="key_name">नामावली</string>
+    <string name="key_name">वस्तु का नाम</string>
     <string name="key_quantity">मात्रा</string>
     <string name="key_unit">इकाई</string>
     <string name="key_received">प्राप्ति</string>
@@ -333,8 +333,8 @@
     <string name="col_held">रोका हुआ</string>
     <string name="col_minimum">न्यूनतम</string>
     <string name="col_from">कहाँ से</string>
-    <string name="col_to">कहाँ तक</string>
-    <string name="col_party">पक्ष</string>
+    <string name="col_to">कहाँ</string>
+    <string name="col_party">पार्टी</string>
     <string name="col_reference">संदर्भ</string>
     <string name="col_reason">कारण</string>
     <string name="col_expected">अपेक्षित</string>
@@ -351,7 +351,7 @@
     <string name="restore_do">बदलें</string>
     <string name="restore_working">कृपया रुकें। ऐप बंद न करें।</string>
     <string name="restore_ok">बैकअप वापस आ गया।</string>
-    <string name="restore_failed">वापसी विफल। आपका पहले का डेटा वैसा ही है।</string>
+    <string name="restore_failed">बैकअप वापस नहीं लाया जा सका। आपका पहले का डेटा वैसा ही है।</string>
     <string name="bad_backup">यह Stock Register का बैकअप नहीं है।</string>
     <string name="bad_damaged">यह बैकअप खराब है। कुछ नहीं बदला।</string>
     <string name="bad_newer">यह बैकअप नए ऐप संस्करण का है। पहले ऐप अपडेट करें।</string>
@@ -395,7 +395,7 @@
     <string name="set_printer">डिफ़ॉल्ट प्रिंटर भाषा</string>
     <string name="set_labels">लेबल छपाई</string>
     <string name="filter_archived">संग्रहित</string>
-    <string name="err_archive_stock">इस वस्तु का स्टॉक बाकी है। पहले उसे जारी या निपटान करें।</string>
+    <string name="err_archive_stock">इस वस्तु का स्टॉक बाकी है। पहले उसे जारी करें या उसका निपटान करें।</string>
     <string name="edit_receipt">बैच विवरण बदलें</string>
     <string name="edit_receipt_note">मात्रा यहाँ नहीं बदली जा सकती। हर बदलाव दर्ज होता है।</string>
     <string name="open_settings">फ़ोन सेटिंग खोलें</string>
@@ -417,4 +417,19 @@
     <string name="per_page">एक पेज पर %1$d लेबल आते हैं</string>
     <string name="fill_page">पूरा पेज भरें</string>
     <string name="err_page_size">पेज की भुजाएँ 20 से 420 mm हों।</string>
+    <string name="discard_title">लिखी हुई जानकारी छोड़ दें?</string>
+    <string name="discard">छोड़ दें</string>
+    <string name="keep_editing">लिखना जारी रखें</string>
+    <string name="count_discard_text">यह गिनती हटाएँ? आपकी लिखी मात्राएँ मिट जाएँगी।</string>
+    <string name="count_bad">सही संख्या लिखें। शून्य भी लिख सकते हैं।</string>
+    <string name="count_progress">%2$d में से %1$d गिने गए</string>
+    <string name="field_packet">पैकेट आईडी</string>
+    <string name="return_held">वापस आया माल तब तक अलग रखा जाएगा जब तक आप उसे मुक्त न करें।</string>
+    <string name="reverse_text">इस प्रविष्टि को एक नई उलटी प्रविष्टि से रद्द किया जाएगा। मूल प्रविष्टि इतिहास में बनी रहेगी।</string>
+    <string name="load_failed">लोड नहीं हो सका। फिर कोशिश करें।</string>
+    <string name="retry">फिर कोशिश करें</string>
+    <string name="source_scanned">केवल स्कैन किए गए लेबल का माल</string>
+    <string name="balance_at">इसके बाद: %1$s</string>
+    <string name="search_items">वस्तु खोजें</string>
+    <string name="imp_no_sheet">शीट नहीं मिली: %1$s। इस फ़ाइल में हैं: %2$s। खाली एक्सेल टेम्पलेट का उपयोग करें।</string>
 </resources>

@@ -29,7 +29,10 @@ object Photos {
             decodeLegacy(context, uri)
         }
         val name = "${UUID.randomUUID()}.jpg"
-        file(context, name).outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it)) }
+        file(context, name).outputStream().use {
+            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it))
+            it.fd.sync()
+        }
         name
     }.getOrNull()
 

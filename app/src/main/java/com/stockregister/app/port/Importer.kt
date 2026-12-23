@@ -56,6 +56,7 @@ class Importer(
     companion object {
         const val ITEMS = "Items"
         const val STOCK = "Opening Stock"
+        private const val SEPARATOR = "\u001F"
 
         /** Matches headers ignoring case and spacing. */
         fun autoMapping(sheets: Map<String, List<List<String>>>): Mapping = Field.entries.associateWith { field ->
@@ -127,7 +128,8 @@ class Importer(
             if (code.isNotEmpty() && !codes.add(code.lowercase())) { fail(RowProblem.DUPLICATE_CODE); continue }
             val exists = if (code.isNotEmpty()) db.items().byCode(code) != null else db.items().byName(name).isNotEmpty()
             val key = rowKey(ITEMS, listOf(code, name, unit))
-            if (exists) { duplicates++; continue }
+            // An imported item that was renamed or archived since then is not created again.
+            if (exists || db.master().imported(key) > 0) { duplicates++; continue }
             items += NewItem(
                 ItemDraft(name = name, code = code, category = value(row, Field.CATEGORY), baseUnit = unit,
                     minMicro = minimum, packMicro = pack, notes = value(row, Field.NOTES)),
@@ -150,23 +152,40 @@ class Importer(
             val item = byCode ?: byName.singleOrNull()
             val draft = pending.singleOrNull()?.draft
             val base = item?.baseUnit ?: draft?.baseUnit
-            if (base == null || item?.archived == true) { fail(RowProblem.UNKNOWN_ITEM); continue }
+            val unitText = value(row, Field.S_UNIT)
+            val location = value(row, Field.S_LOCATION)
+            val batch = value(row, Field.S_BATCH)
+            val supplier = value(row, Field.S_SUPPLIER)
+            val reference = value(row, Field.S_REFERENCE)
+            val receivedText = value(row, Field.S_RECEIVED)
+            val expiryText = value(row, Field.S_EXPIRY)
+            // Built only from what the file says, so later edits to the item never make an old row look new.
+            fun natural(quantity: Long, unit: String) = listOf(
+                code.ifEmpty { name }.lowercase(), receivedText, Qty.format(quantity), unit, batch, supplier, reference,
+                expiryText.let { if (it.isEmpty()) "" else date(it).orEmpty() }, location.lowercase(),
+            )
+            if (base == null || item?.archived == true) {
+                val q = Qty.parse(value(row, Field.S_QUANTITY))
+                val u = unitCode(unitText)
+                val known = q != null && u != null && db.master().imported(rowKey(STOCK, natural(q, u))) > 0
+                if (known) duplicates++ else fail(RowProblem.UNKNOWN_ITEM)
+                continue
+            }
             val quantityText = value(row, Field.S_QUANTITY)
             if (quantityText.isEmpty()) { fail(RowProblem.MISSING_QUANTITY); continue }
             val quantity = Qty.parse(quantityText)?.takeIf { it > 0 }
             if (quantity == null) { fail(RowProblem.BAD_NUMBER); continue }
-            val unit = unitCode(value(row, Field.S_UNIT).ifEmpty { base })
+            val unit = unitCode(unitText.ifEmpty { base })
             if (unit == null) { fail(RowProblem.UNKNOWN_UNIT); continue }
             val pack = item?.packMicro ?: draft?.packMicro
             val factor = Units.factorMicro(unit, base, pack)
-            val precision = item?.precision ?: db.master().unit(base)?.let { if (it.allowsDecimal) 3 else 0 } ?: 0
+            val precision = item?.precision ?: db.master().unit(base)?.let { master.precisionFor(it, null, pack) } ?: 0
             val converted = factor?.let { Qty.convert(quantity, it) }
             val whole = db.master().unit(unit)?.allowsDecimal == true || quantity % Qty.ONE == 0L
-            if (converted == null || !Qty.fitsPrecision(converted, precision) || !whole) { fail(RowProblem.BAD_CONVERSION); continue }
+            val packFits = unit != Units.PACKET || Qty.fitsPrecision(factor ?: 0L, precision)
+            if (converted == null || converted > Qty.MAX_ENTRY || !Qty.fitsPrecision(converted, precision) || !packFits || !whole) { fail(RowProblem.BAD_CONVERSION); continue }
 
-            val receivedText = value(row, Field.S_RECEIVED)
             val received = if (receivedText.isEmpty()) clock.today().toString() else date(receivedText)
-            val expiryText = value(row, Field.S_EXPIRY)
             val mfgText = value(row, Field.S_MFG)
             val expiry = if (expiryText.isEmpty()) null else date(expiryText)
             val mfg = if (mfgText.isEmpty()) null else date(mfgText)
@@ -175,13 +194,11 @@ class Importer(
             }
             if (mfg != null && expiry != null && expiry < mfg) { fail(RowProblem.EXPIRY_BEFORE_MFG); continue }
 
-            val location = value(row, Field.S_LOCATION)
-            val batch = value(row, Field.S_BATCH)
-            val supplier = value(row, Field.S_SUPPLIER)
-            val reference = value(row, Field.S_REFERENCE)
             val ref = item?.code ?: code.ifEmpty { name }
-            val natural = listOf(ref.lowercase(), receivedText, Qty.format(quantity), unit, batch, supplier, reference, expiry.orEmpty(), location.lowercase())
+            val natural = natural(quantity, unit)
             val key = rowKey(STOCK, natural)
+            // Counted before the import log is asked, so that rows imported earlier use up their own receipts.
+            val used = matched.merge((listOf(item?.id.orEmpty()) + natural.drop(1)).joinToString(SEPARATOR), 1, Int::plus)!!
             if (db.master().imported(key) > 0) { duplicates++; continue }
             if (item != null) {
                 // The same delivery already entered by hand is not added again.
@@ -189,7 +206,6 @@ class Importer(
                     (receivedText.isEmpty() || it.receivedDate == received) && it.enteredMicro == quantity && it.enteredUnit == unit &&
                         it.batch == batch && it.supplier == supplier && it.reference == reference && it.expiryDate == expiry
                 }
-                val used = matched.merge(natural.joinToString(), 1, Int::plus)!!
                 if (used <= same) { duplicates++; continue }
             }
             receipts += NewStock(
@@ -211,8 +227,16 @@ class Importer(
         return try {
             db.withTransaction {
                 val created = mutableMapOf<String, String>()
-                for (entry in plan.items.filterIsInstance<NewItem>()) {
-                    val result = master.saveItem(entry.draft) as? MasterResult.Saved ?: throw Failed()
+                // Items with their own code go first, so that automatic codes never take one of them.
+                val items = plan.items.filterIsInstance<NewItem>().sortedBy { it.draft.code.isEmpty() }
+                var number = -1L
+                for (entry in items) {
+                    var draft = entry.draft
+                    if (draft.code.isEmpty()) {
+                        number = if (number < 0) db.items().maxAutoCode() + 1 else number + 1
+                        draft = draft.copy(code = master.autoCode(number))
+                    }
+                    val result = master.saveItem(draft) as? MasterResult.Saved ?: throw Failed()
                     created[entry.draft.code.ifEmpty { entry.draft.name }.lowercase()] = result.id
                     db.master().insertImport(ImportLog(entry.key, plan.fileHash, clock.now()))
                 }

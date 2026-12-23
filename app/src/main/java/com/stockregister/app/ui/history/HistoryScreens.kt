@@ -18,6 +18,7 @@ import com.stockregister.app.core.Qty
 import com.stockregister.app.core.Units
 import com.stockregister.app.data.LedgerRow
 import com.stockregister.app.data.OpType
+import com.stockregister.app.data.StockStatus
 import com.stockregister.app.data.UNASSIGNED_LOCATION_ID
 import com.stockregister.app.stock.PostResult
 import com.stockregister.app.stock.ReturnRequest
@@ -26,7 +27,26 @@ import com.stockregister.app.ui.*
 import com.stockregister.app.ui.components.*
 import java.util.UUID
 
-fun route(row: LedgerRow): String = listOfNotNull(row.fromName, row.toName).joinToString(" → ")
+/** "Store A → Store B", with the status wherever stock is not simply available. */
+@Composable
+fun route(row: LedgerRow): String {
+    @Composable
+    fun side(name: String?, status: StockStatus?) = name?.let {
+        when (status) {
+            StockStatus.QUARANTINE -> "$it (${stringResource(R.string.status_quarantine)})"
+            StockStatus.DAMAGED -> "$it (${stringResource(R.string.status_damaged)})"
+            else -> it
+        }
+    }
+    return listOfNotNull(side(row.fromName, row.movement.fromStatus), side(row.toName, row.movement.toStatus)).joinToString(" → ")
+}
+
+/** "+" when stock came in, "−" when it left, nothing when it only moved. */
+fun signed(row: LedgerRow): String = when {
+    row.movement.fromLocationId == null -> "+"
+    row.movement.toLocationId == null -> "−"
+    else -> ""
+} + amount(row.movement.qtyMicro, row.baseUnit)
 
 /** With [type], shows only that kind of entry, posted today. */
 @Composable
@@ -34,9 +54,13 @@ fun HistoryScreen(itemId: String, type: String = "") {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val pager = remember(itemId) {
-        val from = if (type.isEmpty()) "0000-01-01" else graph.today()
-        val to = if (type.isEmpty()) "9999-12-31" else graph.today()
-        Pager(PagingConfig(pageSize = 40)) { graph.db.stock().ledgerPage(from, to, itemId, "", "", "", type) }.flow
+        Pager(PagingConfig(pageSize = 40)) {
+            when {
+                type.isNotEmpty() -> graph.db.stock().ledgerOn(graph.today(), OpType.valueOf(type))
+                itemId.isNotEmpty() -> graph.db.stock().ledgerOfItem(itemId)
+                else -> graph.db.stock().ledgerAll()
+            }
+        }.flow
     }
     val rows = pager.collectAsLazyPagingItems()
     val title = when (type) {
@@ -45,7 +69,7 @@ fun HistoryScreen(itemId: String, type: String = "") {
         else -> R.string.history
     }
     Page(stringResource(title), onBack = { nav.popBackStack() }, scroll = false) {
-        if (rows.itemCount == 0) Empty(stringResource(R.string.history_empty))
+        ListState(rows, stringResource(R.string.history_empty))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
             items(rows.itemCount) { index ->
                 val row = rows[index] ?: return@items
@@ -54,10 +78,10 @@ fun HistoryScreen(itemId: String, type: String = "") {
                     Column(Modifier.padding(16.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(stringResource(opLabel(row.type)), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            Text(amount(row.movement.qtyMicro, row.baseUnit), fontWeight = FontWeight.Bold)
+                            Text(signed(row), fontWeight = FontWeight.Bold)
                         }
                         Text(row.itemName)
-                        Text(listOf(row.localDate, route(row)).filter { it.isNotEmpty() }.joinToString(" · "),
+                        Text(listOf(row.localDate, route(row), row.batch, row.packetSerial.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (row.reversed) Text(stringResource(R.string.reversed_tag), color = MaterialTheme.colorScheme.error)
                     }
@@ -87,13 +111,14 @@ fun OpScreen(opId: String) {
     val savedText = stringResource(R.string.done_saved)
     val first = lines.firstOrNull()
 
+    // After a problem the dialog stays open with its message, so nothing typed is lost.
     fun handle(result: PostResult, message: String) {
-        reversing = false
-        returning = null
         when (result) {
             is PostResult.Rejected -> error = result.error
-            is PostResult.Stale -> Unit
+            is PostResult.Stale -> failed = true
             is PostResult.Posted, is PostResult.AlreadyPosted -> {
+                reversing = false
+                returning = null
                 graph.message.value = message
                 returnOp = UUID.randomUUID().toString()
                 version++
@@ -115,44 +140,53 @@ fun OpScreen(opId: String) {
         }
         lines.forEach { row ->
             SectionCard {
-                KeyValue(stringResource(R.string.field_quantity), amount(row.movement.qtyMicro, row.baseUnit), highlight = true)
+                KeyValue(stringResource(R.string.field_quantity), signed(row), highlight = true)
                 if (route(row).isNotEmpty()) KeyValue(stringResource(R.string.field_location), route(row))
                 if (row.batch.isNotEmpty()) KeyValue(stringResource(R.string.field_batch), row.batch)
+                row.packetSerial?.let { KeyValue(stringResource(R.string.field_packet), it) }
                 if (row.type == OpType.ISSUE && !row.reversed) {
-                    OutlinedButton({ returning = row.movement.id; quantity = ""; error = null }) { Text(stringResource(R.string.return_stock)) }
+                    OutlinedButton({ returning = row.movement.id; quantity = ""; error = null; failed = false }) { Text(stringResource(R.string.return_stock)) }
                 }
             }
         }
-        ErrorText(error?.let { stockErrorText(it, first.baseUnit) } ?: if (failed) stringResource(R.string.err_save) else null)
         if (first.type != OpType.REVERSAL && !first.reversed) {
-            OutlinedButton({ reversing = true; error = null }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            OutlinedButton({ reversing = true; error = null; failed = false }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Text(stringResource(R.string.reverse))
             }
         }
     }
 
+    @Composable
+    fun Problem() = ErrorText(error?.let { stockErrorText(it, first?.baseUnit.orEmpty()) } ?: if (failed) stringResource(R.string.err_save) else null)
+
     if (reversing) {
         ConfirmDialog(stringResource(R.string.reverse), submit.busy, {
-            submit.submit({ graph.stock.reverse(reverseOp, opId, reason) }, { failed = true; reversing = false }) { handle(it, reversedText) }
+            error = null
+            failed = false
+            submit.submit({ graph.stock.reverse(reverseOp, opId, reason) }, { failed = true }) { handle(it, reversedText) }
         }, { reversing = false }) {
+            Text(stringResource(R.string.reverse_text))
+            lines.forEach { KeyValue(route(it), listOfNotNull(amount(it.movement.qtyMicro, it.baseUnit), it.packetSerial).joinToString(" · ")) }
             Field(reason, { reason = it }, stringResource(R.string.field_reason))
+            Problem()
         }
     }
     returning?.let { movementId ->
         val row = lines.firstOrNull { it.movement.id == movementId } ?: return@let
         ConfirmDialog(stringResource(R.string.return_stock), submit.busy, {
             val value = Qty.parse(quantity)
-            if (value == null || value <= 0) {
-                error = StockError.InvalidQuantity
-                returning = null
-            } else {
+            error = null
+            failed = false
+            if (value == null || value <= 0) error = StockError.InvalidQuantity else {
                 // Returns are entered in the base unit and held for inspection.
                 val request = ReturnRequest(movementId, value, row.baseUnit, row.movement.fromLocationId ?: UNASSIGNED_LOCATION_ID)
-                submit.submit({ graph.stock.returnIssued(returnOp, request) }, { failed = true; returning = null }) { handle(it, savedText) }
+                submit.submit({ graph.stock.returnIssued(returnOp, request) }, { failed = true }) { handle(it, savedText) }
             }
         }, { returning = null }) {
             Field(quantity, { quantity = it }, "${stringResource(R.string.return_qty)} (${row.baseUnit})", number = true)
-            Text(stringResource(R.string.status_quarantine))
+            listOfNotNull(row.fromName, row.batch.ifEmpty { null }, row.packetSerial).forEach { Text(it) }
+            Text(stringResource(R.string.return_held))
+            Problem()
         }
     }
 }
