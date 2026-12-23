@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Stock Register</string>
+    <string name="app_name">XV Inventory</string>
     <string name="tab_home">Home</string>
     <string name="tab_inventory">Inventory</string>
     <string name="tab_scan">Scan</string>
@@ -352,7 +352,7 @@
     <string name="restore_working">Please wait. Do not close the app.</string>
     <string name="restore_ok">Backup restored.</string>
     <string name="restore_failed">Restore failed. Your earlier data is unchanged.</string>
-    <string name="bad_backup">This file is not a Stock Register backup.</string>
+    <string name="bad_backup">This file is not an XV Inventory backup.</string>
     <string name="bad_damaged">This backup is damaged. Nothing was changed.</string>
     <string name="bad_newer">This backup is from a newer app version. Update the app first.</string>
     <string name="bad_large">This file is too large.</string>
