@@ -84,12 +84,25 @@ class Labels(private val db: AppDatabase, private val clock: AppClock = AppClock
         }
     }
 
+    /**
+     * The batch a label stands for now. When every receipt that had the printed batch was corrected, the audit
+     * log leads to the corrected one.
+     */
+    private suspend fun batchOf(label: Label): String {
+        val printed = label.batch.orEmpty()
+        val receipts = db.stock().receipts(label.itemId ?: return printed)
+        if (receipts.any { it.batch == printed }) return printed
+        return receipts.filter { receipt -> db.master().audit(receipt.id).any { it.field == "batch" && it.oldValue == printed } }
+            .map { it.batch }.distinct().singleOrNull()?.ifEmpty { null } ?: printed
+    }
+
     /** Balance buckets that belong to the label's scope. */
     private suspend fun rowsOf(label: Label): List<StockRow> {
         val rows = db.stock().stock(label.itemId ?: return emptyList())
+        val batch = if (label.kind == LabelKind.BATCH) batchOf(label) else ""
         return when (label.kind) {
             LabelKind.ITEM -> rows
-            LabelKind.BATCH -> rows.filter { it.batch == label.batch }
+            LabelKind.BATCH -> rows.filter { it.batch == batch }
             LabelKind.RECEIPT -> rows.filter { it.balance.receiptId == label.receiptId }
             LabelKind.LOCATION -> rows.filter { it.balance.locationId == label.locationId }
             LabelKind.PACKET -> rows.filter { it.balance.packetKey == label.packetId }
@@ -101,9 +114,10 @@ class Labels(private val db: AppDatabase, private val clock: AppClock = AppClock
     suspend fun fields(label: Label): List<Pair<String, String>> {
         val item = db.items().get(label.itemId!!) ?: return emptyList()
         val rows = rowsOf(label)
+        val batch = if (label.kind == LabelKind.BATCH) batchOf(label) else ""
         val receipts = when (label.kind) {
             LabelKind.ITEM, LabelKind.LOCATION -> emptyList()
-            LabelKind.BATCH -> db.stock().receipts(item.id).filter { it.batch == label.batch }
+            LabelKind.BATCH -> db.stock().receipts(item.id).filter { it.batch == batch }
             else -> listOfNotNull(db.stock().receipt(label.receiptId!!))
         }
         fun same(pick: (Receipt) -> String?) = receipts.map(pick).distinct().singleOrNull().orEmpty()
@@ -119,7 +133,7 @@ class Labels(private val db: AppDatabase, private val clock: AppClock = AppClock
             Key.RECEIVED to same { it.receivedDate },
             Key.MANUFACTURED to same { it.mfgDate },
             Key.EXPIRY to same { it.expiryDate },
-            Key.BATCH to if (label.kind == LabelKind.BATCH) label.batch.orEmpty() else same { it.batch },
+            Key.BATCH to if (label.kind == LabelKind.BATCH) batch else same { it.batch },
             Key.LOCATION to location,
             Key.SUPPLIER to same { it.supplier },
             Key.SUPPLY_REF to same { it.reference },
@@ -144,7 +158,7 @@ class Labels(private val db: AppDatabase, private val clock: AppClock = AppClock
 
         if (!wasEver(printed[Key.ITEM_ID], setOf(item.code), listOf(item.id), "code")) return Resolution.Mismatch
         val receiptIds = when (label.kind) {
-            LabelKind.BATCH -> db.stock().receipts(item.id).filter { it.batch == label.batch }.map { it.id }
+            LabelKind.BATCH -> batchOf(label).let { batch -> db.stock().receipts(item.id).filter { it.batch == batch }.map { it.id } }
             LabelKind.RECEIPT, LabelKind.PACKET -> listOf(label.receiptId!!)
             else -> emptyList()
         }

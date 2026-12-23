@@ -98,6 +98,10 @@ object QrPayload {
         return Encoded.Ok(text)
     }
 
+    // Written out because \d also matches other scripts' digits on Android.
+    private val QUANTITY = Regex("""[0-9]{1,15}(\.[0-9]{1,6})?""")
+    fun isQuantity(text: String) = QUANTITY.matches(text)
+
     /** Never throws: scanned content is untrusted. */
     fun parse(raw: String): Parsed {
         if (raw.toByteArray(Charsets.UTF_8).size > MAX_PARSE_BYTES) return Parsed.PlainText(raw.take(MAX_PARSE_BYTES))
@@ -124,14 +128,17 @@ object QrPayload {
             return Parsed.Malformed(text)
         }
         val quantity = valid[Key.QUANTITY]
-        if (quantity != null && !Regex("""\d{1,15}(\.\d{1,6})?""").matches(quantity)) return Parsed.Malformed(text)
+        if (quantity != null && !isQuantity(quantity)) return Parsed.Malformed(text)
         return valid
     }
 
-    /** Makes control and bidirectional override characters visible so scanned text cannot disguise itself. */
+    /** Invisible characters. U+200C and U+200D are left alone because Hindi spelling needs them. */
+    private const val INVISIBLE = "\u200B\u200E\u200F\u061C\u2060\uFEFF"
+
+    /** Makes control, invisible and bidirectional override characters visible so scanned text cannot disguise itself. */
     fun visible(text: String): String = buildString {
         text.forEach { c ->
-            val hidden = (c.isISOControl() && c != '\n') || c in '\u202A'..'\u202E' || c in '\u2066'..'\u2069' || c == '\u200E' || c == '\u200F'
+            val hidden = (c.isISOControl() && c != '\n') || c in '\u202A'..'\u202E' || c in '\u2066'..'\u2069' || c in INVISIBLE
             if (hidden) append("\\u%04X".format(c.code)) else append(c)
         }
     }
