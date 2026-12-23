@@ -111,8 +111,8 @@ fun LocationDialog(start: Location, onDismiss: () -> Unit, onSaved: (String) -> 
     )
 }
 
-@Composable
 /** The seeds come from another phone's label; the user still enters the quantity and confirms. */
+@Composable
 fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String = "", seedExpiry: String = "") {
     val graph = LocalGraph.current
     val nav = LocalNav.current
@@ -235,6 +235,7 @@ fun ReceiveScreen(startItemId: String?, seedBatch: String = "", seedMfg: String 
             KeyValue(stringResource(R.string.field_to), locations.firstOrNull { it.id == location }?.name.orEmpty())
             KeyValue(stringResource(R.string.resulting_balance), amount(onHand + base, current.baseUnit))
             if (expired) Text(stringResource(R.string.warn_expired), color = MaterialTheme.colorScheme.error)
+            if (conflict) Text(stringResource(R.string.warn_batch), color = MaterialTheme.colorScheme.error)
         }
     }
 }

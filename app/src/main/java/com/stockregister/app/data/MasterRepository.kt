@@ -112,10 +112,12 @@ class MasterRepository(private val db: AppDatabase, private val clock: AppClock 
         MasterResult.Saved(receiptId)
     }
 
-    /** True when another receipt of the same batch carries different dates. */
-    suspend fun batchConflict(itemId: String, batch: String, mfgDate: String?, expiryDate: String?): Boolean =
+    /** True when another receipt of the same batch carries different dates. [exceptReceiptId] is the one being edited. */
+    suspend fun batchConflict(
+        itemId: String, batch: String, mfgDate: String?, expiryDate: String?, exceptReceiptId: String? = null,
+    ): Boolean =
         batch.isNotBlank() && db.stock().receipts(itemId).any {
-            it.batch.equals(batch.trim(), true) && (it.mfgDate != mfgDate || it.expiryDate != expiryDate)
+            it.id != exceptReceiptId && it.batch.equals(batch.trim(), true) && (it.mfgDate != mfgDate || it.expiryDate != expiryDate)
         }
 
     suspend fun saveLocation(location: Location): MasterResult = db.withTransaction {

@@ -43,6 +43,8 @@ class ImportPlan internal constructor(
     val duplicates: Int,
     internal val items: List<Any>,
     internal val stock: List<Any>,
+    /** Opening Stock rows whose batch has other dates here or higher up in the file. They do not stop the import. */
+    val batchNotes: List<Int> = emptyList(),
 ) {
     val canImport get() = errors.isEmpty() && (newItems + newReceipts) > 0
 }
@@ -138,6 +140,8 @@ class Importer(
         }
 
         val matched = mutableMapOf<String, Int>()
+        val batchDates = mutableMapOf<String, Pair<String?, String?>>()
+        val batchNotes = mutableListOf<Int>()
         val pendingByCode = items.filter { it.draft.code.isNotEmpty() }.groupBy { it.draft.code.lowercase() }
         val pendingByName = items.groupBy { it.draft.name.lowercase() }
         for ((index, row) in cells(STOCK)) {
@@ -208,13 +212,18 @@ class Importer(
                 }
                 if (used <= same) { duplicates++; continue }
             }
+            if (batch.isNotEmpty()) {
+                val dates = mfg to expiry
+                val earlier = batchDates.getOrPut("${ref.lowercase()}$SEPARATOR${batch.lowercase()}") { dates }
+                if (earlier != dates || (item != null && master.batchConflict(item.id, batch, mfg, expiry))) batchNotes += number
+            }
             receipts += NewStock(
                 ref,
                 ReceiveRequest("", quantity, unit, UNASSIGNED_LOCATION_ID, received, supplier, reference, batch, mfg, expiry),
                 location, key,
             )
         }
-        return ImportPlan(fileHash, errors, items.size, receipts.size, duplicates, items, receipts)
+        return ImportPlan(fileHash, errors, items.size, receipts.size, duplicates, items, receipts, batchNotes)
     }
 
     fun hash(bytes: ByteArray) = sha(bytes)
