@@ -4,40 +4,40 @@ Six bottom tabs: Home, Inventory, Scan, QR Maker, Reports, Settings. No login or
 
 ## Visual rules
 
-- Material 3, deep teal primary, neutral surfaces, 16 dp grid, 20 dp card corners. Light and dark. Do not use dynamic colour, so status colours stay constant.
-- Text at least 14 sp; key quantity 32 sp or larger; targets at least 48 dp; layouts survive 200 % font size and 320 dp width.
+- Material 3, deep teal primary, neutral surfaces, 16 dp grid, 16 dp card corners with a thin outline. Light and dark. Do not use dynamic colour, so status colours stay constant.
+- Main text at least 14 sp, small notes 12 sp, tab names 11 sp; key quantity large and bold; targets at least 48 dp; layouts survive 200 % font size and 320 dp width.
 - Status always has icon, word and colour: green Available, amber Low stock, orange Expiring soon, red Expired, grey Out of stock, purple Damaged or Quarantined. Several may show together.
 - Two-column table rows stack label above value below 360 dp or above 1.3× font scale. Long names wrap.
 
 ## Shared components
 
-`StatusBadges, KeyValueTable, SectionCard, QuantityField, DateField, PickerField, ConfirmSheet, EmptyState, ErrorBanner, LoadingBox, SearchBar, FilterChips`
+In `ui/components/Components.kt`: `Page, SectionCard, KeyValue, Badges, Field, DateField, Picker, CheckRow, ButtonRow, BigButton, LinkRow, MoreDetails, ConfirmDialog, ErrorText, Empty, ListState`
 
 ## Screens
 
 | Screen | Content |
 |---|---|
-| Home | Compact stat rows: items, low, zero, expiring, expired, today in/out; each opens its filtered list. Quantity per unit group. An empty database shows Add item, Scan, Make QR |
-| Inventory | Search, chips, sort, clear filters, paged item cards (available, held, badges); expand to batch → location → packet |
-| Item detail | Photo, name, code, large quantity, badges, tables; Receive, Issue, Transfer; More: quarantine, release, damage, dispose, return, count, edit, label, history, archive |
+| Home | Receive, Issue and Add item first. Then stat tiles: items, low, zero, expiring, expired, today in/out; each opens its filtered list. Quantity per unit group. An empty database shows Add item, Scan, Make QR |
+| Inventory | Search, chips, sort, clear filters, paged item cards (available, held, badges). Batches, locations and packets are on the item page |
+| Item detail | Photo, name, code, large quantity, badges, tables; Receive, Issue, Transfer; More: label, quarantine, release, damage, dispose, edit, history, archive. A return starts from the issue entry |
 | Item form | Name, unit; More details: category, minimum, code, precision, pack size with confirmation, photo, notes, custom fields |
 | Receive | Item (the list opens at once when none is chosen), quantity + unit, date (today), location (Unassigned), expiry or Unknown; More details: supplier, reference, batch, manufactured, packet IDs, custom fields |
 | Issue | Quantity + unit, available, recipient, FEFO split shown at once; More details: From (another batch or place), reference, reason. After a scan From is in sight |
 | Transfer and held-stock actions | Batch/location bucket, quantity, destination (chosen already when only one other place exists) or required reason; More details: reference, optional reason |
-| Confirm sheet | Every batch and place taken from, to, quantity, resulting balance, warnings; one confirm button, disabled while posting |
+| Confirm dialog | Every batch and place taken from, to, quantity, resulting balance, warnings; one confirm button, disabled while posting |
 | History | Paged ledger, filters, operation detail, Undo entry with reason |
 | Count | Location, list with counted / not counted, scan to count, variance review, Finish count |
 | Scan | Camera with frame, torch, tap to focus, gallery, manual search. Decoding pauses while a result shows |
-| Scan result | Item card, badges, Stock / Batch / Location / Other details tables, snapshot toggle, comparison, actions; the label ID sits under More details |
-| QR Maker | Two large choices: Enter manually, Choose from inventory. Also templates and bulk labels |
-| Label editor | Fields with separate Print and In QR switches, title, logo, font size, size preset or custom mm, copies, start position; preview with decoded text; Export PNG, PDF, Share, Print, Save template |
+| Scan result | Item card, badges, Stock / Batch / Location / Other details tables, snapshot toggle, list of changed fields, actions (Issue and Transfer use only the scanned stock); the label ID sits under More details |
+| QR Maker | Two large choices: Enter manually, Choose from inventory. Also saved labels and labels for many items |
+| Label editor | Preview and problems first; fields with separate Print and In QR ticks, title; size preset, roll or custom mm, paper, copies; More details: start position, margin, gap, text size, logo; decoded text; Save PNG, Save PDF, Share, Bluetooth printer, Print one test label, Print, Save this label for later. Bulk: every label is checked, failing ones are named |
 | Reports | Report list in three groups (stock now, movements, checks), filters, paged table; PDF and Excel buttons, each with Save and Share |
-| Settings | Language, theme, units, locations, templates, reminders, printer, backup, restore, import, reconcile, licences |
+| Settings | Language, theme, stock count, history, locations, units, reminders, printer, backup, restore, import, reconcile, licences |
 
 ## Walk-throughs
 
 1. Receive a new packet: Home → Add item (name, unit, Save and add stock) → quantity → Confirm. Optional fields stay collapsed.
-2. Issue: Scan → Issue → quantity → see split → Confirm → "Issued 5 kg. 20 kg left" with View and Print label.
+2. Issue: Scan → Issue → quantity → see split → Confirm → message "Issue: 5 kg – done".
 3. Manual QR: QR Maker → Enter manually → name, quantity, unit → preview → Share or Print. Inventory stays empty.
 
 ## Simple and consistent

@@ -39,7 +39,7 @@ Expired, damaged and quarantined stock cannot be issued.
 - Return: open the item, tap **More**, then **History**. Open the issue entry and tap **Return**. Returned stock is kept aside. To use it again, tap **More**, then **Release**.
 - Damaged or bad stock: open the item, tap **More**, then **Quarantine**, **Mark damaged** or **Remove from stock**.
 - Wrong entry: open it in **History**, tap **Undo entry** and write a reason. Both entries stay in the history.
-- Wrong batch or date: open the item and tap **Edit batch details**.
+- Wrong batch or date: open the item and tap **Edit batch details**. The app warns you if the same batch was received with other dates.
 
 ### Count stock
 
@@ -52,9 +52,9 @@ If stock moved during the count, the app shows new numbers. Check them and tap *
 
 ### Scan a label
 
-1. Open **Scan**, allow the camera and point it at the code. You can also use **Torch on**, **From gallery** or **Find by name**.
-2. For a label from this phone, you see the stock now. To see what was printed, turn on **Show what the label says**.
-3. For a label from another phone, you see only the printed values. That phone's stock now is not known.
+1. Open **Scan**, allow the camera and hold the code inside the frame. You can also use **Torch on**, **From gallery** or **Find by name**.
+2. For a label from this phone, you see the stock now. **Issue** and **Transfer** then use only the stock of that label. To see what was printed, turn on **Show what the label says**.
+3. For a label from another phone, you see only the printed values. That phone's stock now is not known. If you have the same item, tap **Receive into this item**. If not, tap **Add as a new item**. Count the stock and type the quantity yourself.
 
 Scanning never changes stock.
 
@@ -62,15 +62,16 @@ Scanning never changes stock.
 
 1. Open **QR Maker** and choose one:
    - **Enter manually**: a label only. Nothing is added to stock.
-   - **Choose from inventory**: a label for an item, batch, delivery, location or packet.
+   - **Choose from inventory**: a label for an item, batch, delivery, location or packet. You can also open an item, tap **More**, then **Print label**.
    - **Labels for many items**: tick the items, then tap the button at the bottom.
-2. For each field, tick **Print** to show it on the label and **In QR** to put it in the code. Anyone who scans the code can read that text.
-3. Choose the **Label size** and the **Paper**: A4, A3, A5, A6, Letter, Legal, 4 × 6 in, **Custom size** or **Thermal roll (one per page)**. For a sideways page, turn on **Landscape page**.
-4. Type the **Copies**. For many equal labels on one page, tap **Fill the page**. If some labels on a sheet are already used, set **Start at position**.
-5. Look at **Preview**. If the app says the code is too small, use a bigger label or fewer fields.
-6. Tap **Print**, **Save PDF**, **Save PNG**, **Share** or **Bluetooth printer**. A PNG holds one label. A PDF holds all pages.
+2. For each field, tick **Print** to show it on the label and **In QR** to put it in the code. Anyone who scans the code can read that text. In **Quantity**, type only a number.
+3. Choose the **Label size**. For a roll printer, choose **58 mm roll: 48 × 60 mm** or **80 mm roll: 72 × 50 mm**. For other printers, choose the **Paper**: A4, A3, A5, A6, Letter, Legal, 4 × 6 in, **Custom size** or **Thermal roll (one per page)**. For a sideways page, turn on **Landscape page**.
+4. Type the **Copies**. For many equal labels on one page, tap **Fill the page**. If some labels on a sheet are already used, tap **More details** and set **Start at position**. Margins, **Text size** and **Add logo** are there too.
+5. Look at **Preview**. If the app says the code is too small, use a bigger label or fewer fields. The buttons work only when every label is correct. With many labels, you see the first one, and the app names any label that cannot be printed. Correct it, or tap **Leave these labels out**.
+6. Tap **Print one test label** and scan the printed label.
+7. Then tap **Print**, **Save PDF**, **Save PNG**, **Share** or **Bluetooth printer**. A PNG holds one label. A PDF holds all pages.
 
-Print one page first and scan it. In the print window, choose the same paper size and 100% scale. Bluetooth printers have not been tested with real printers.
+In the print window, choose the same paper size and 100% scale. Bluetooth printers have not been tested with real printers.
 To use the same layout again, tap **Save this label for later**.
 
 ### Reports
@@ -83,7 +84,7 @@ To use the same layout again, tap **Save this label for later**.
 
 1. In **Settings**, tap **Save blank Excel template**. Fill in the sheets "Items" and "Opening Stock" on a computer. Dates are written like 2026-12-31. Do not use formulas.
 2. Tap **Import from Excel**, then **Choose an Excel file**.
-3. Check the numbers. If there are problems, correct the file and choose it again.
+3. Check the numbers. If there are problems, correct the file and choose it again. A warning about other dates for a batch does not stop the import.
 4. Tap **Import**. If any row has a problem, nothing is imported. Importing the same file again does not add the same stock twice.
 
 Items that already exist are left as they are. The import does not update them.
@@ -139,7 +140,7 @@ Uninstalling the app deletes all its data. Make a backup first.
 - वापसी: वस्तु खोलें, **और** दबाएँ, फिर **इतिहास**। जारी की प्रविष्टि खोलें और **वापसी** दबाएँ। वापस आया माल अलग रखा जाता है। फिर उपयोग के लिए **और** दबाएँ, फिर **मुक्त करें**।
 - खराब माल: वस्तु खोलें, **और** दबाएँ, फिर **अलग रखें**, **खराब दर्ज करें** या **स्टॉक से हटाएँ**।
 - गलत प्रविष्टि: उसे **इतिहास** में खोलें, **प्रविष्टि पलटें** दबाएँ और कारण लिखें। दोनों प्रविष्टियाँ इतिहास में रहती हैं।
-- गलत बैच या तिथि: वस्तु खोलें और **बैच विवरण बदलें** दबाएँ।
+- गलत बैच या तिथि: वस्तु खोलें और **बैच विवरण बदलें** दबाएँ। वही बैच पहले दूसरी तिथियों के साथ आया हो तो ऐप बताता है।
 
 ### स्टॉक गिनें
 
@@ -152,9 +153,9 @@ Uninstalling the app deletes all its data. Make a backup first.
 
 ### लेबल स्कैन करें
 
-1. **स्कैन** खोलें, कैमरा अनुमति दें और कैमरा कोड पर रखें। **टॉर्च जलाएँ**, **गैलरी से** और **नाम से खोजें** भी हैं।
-2. इसी फ़ोन का लेबल हो तो अभी का स्टॉक दिखता है। छपी जानकारी देखने के लिए **लेबल पर छपी जानकारी दिखाएँ** चालू करें।
-3. दूसरे फ़ोन का लेबल हो तो केवल छपी जानकारी दिखती है। उस फ़ोन का अभी का स्टॉक पता नहीं चलता।
+1. **स्कैन** खोलें, कैमरा अनुमति दें और कोड को चौखट के अंदर रखें। **टॉर्च जलाएँ**, **गैलरी से** और **नाम से खोजें** भी हैं।
+2. इसी फ़ोन का लेबल हो तो अभी का स्टॉक दिखता है। तब **जारी करें** और **स्थानांतरण** केवल उसी लेबल का माल लेते हैं। छपी जानकारी देखने के लिए **लेबल पर छपी जानकारी दिखाएँ** चालू करें।
+3. दूसरे फ़ोन का लेबल हो तो केवल छपी जानकारी दिखती है। उस फ़ोन का अभी का स्टॉक पता नहीं चलता। वही वस्तु आपके पास हो तो **इस वस्तु में प्राप्त करें** दबाएँ, नहीं तो **नई वस्तु के रूप में जोड़ें**। माल गिनकर मात्रा खुद लिखें।
 
 स्कैन करने से स्टॉक कभी नहीं बदलता।
 
@@ -162,15 +163,16 @@ Uninstalling the app deletes all its data. Make a backup first.
 
 1. **QR बनाएँ** खोलें और एक चुनें:
    - **खुद भरें**: केवल लेबल। स्टॉक में कुछ नहीं जुड़ता।
-   - **स्टॉक से चुनें**: वस्तु, बैच, एक बार आए माल, स्थान या पैकेट का लेबल।
+   - **स्टॉक से चुनें**: वस्तु, बैच, एक बार आए माल, स्थान या पैकेट का लेबल। वस्तु खोलकर **और** दबाएँ, फिर **लेबल छापें**, तब भी यही खुलता है।
    - **कई वस्तुओं के लेबल**: वस्तुओं पर निशान लगाएँ, फिर नीचे का बटन दबाएँ।
-2. हर फ़ील्ड में **छापें** पर निशान हो तो वह लेबल पर छपता है, और **QR में** पर निशान हो तो कोड में जाता है। कोड का पाठ कोई भी पढ़ सकता है।
-3. **लेबल आकार** और **कागज़** चुनें: A4, A3, A5, A6, Letter, Legal, 4 × 6 in, **अपना आकार** या **थर्मल रोल (हर पेज पर एक)**। आड़े पेज के लिए **आड़ा पेज** चालू करें।
-4. **प्रतियाँ** लिखें। एक पेज पर एक जैसे कई लेबल के लिए **पूरा पेज भरें** दबाएँ। शीट के कुछ लेबल पहले उपयोग हो चुके हों तो **इस स्थान से शुरू** भरें।
-5. **पूर्वावलोकन** देखें। ऐप कहे कि कोड बहुत छोटा है, तो बड़ा लेबल लें या फ़ील्ड कम करें।
-6. **प्रिंट**, **PDF सहेजें**, **PNG सहेजें**, **साझा करें** या **ब्लूटूथ प्रिंटर** दबाएँ। PNG में एक लेबल होता है। PDF में सभी पेज होते हैं।
+2. हर फ़ील्ड में **छापें** पर निशान हो तो वह लेबल पर छपता है, और **QR में** पर निशान हो तो कोड में जाता है। कोड का पाठ कोई भी पढ़ सकता है। **मात्रा** में केवल संख्या लिखें।
+3. **लेबल आकार** चुनें। रोल प्रिंटर के लिए **58 mm रोल: 48 × 60 mm** या **80 mm रोल: 72 × 50 mm** चुनें। दूसरे प्रिंटर के लिए **कागज़** चुनें: A4, A3, A5, A6, Letter, Legal, 4 × 6 in, **अपना आकार** या **थर्मल रोल (हर पेज पर एक)**। आड़े पेज के लिए **आड़ा पेज** चालू करें।
+4. **प्रतियाँ** लिखें। एक पेज पर एक जैसे कई लेबल के लिए **पूरा पेज भरें** दबाएँ। शीट के कुछ लेबल पहले उपयोग हो चुके हों तो **और विवरण** दबाएँ और **इस स्थान से शुरू** भरें। हाशिया, **अक्षर आकार** और **लोगो जोड़ें** भी वहीं हैं।
+5. **पूर्वावलोकन** देखें। ऐप कहे कि कोड बहुत छोटा है, तो बड़ा लेबल लें या फ़ील्ड कम करें। हर लेबल सही होने पर ही बटन काम करते हैं। कई लेबल हों तो पहला दिखता है, और जो लेबल नहीं छप सकता उसका नाम ऐप बताता है। उसे ठीक करें या **इन लेबल को हटाएँ** दबाएँ।
+6. **एक जाँच लेबल प्रिंट करें** दबाएँ और छपे लेबल को स्कैन करके देखें।
+7. फिर **प्रिंट**, **PDF सहेजें**, **PNG सहेजें**, **साझा करें** या **ब्लूटूथ प्रिंटर** दबाएँ। PNG में एक लेबल होता है। PDF में सभी पेज होते हैं।
 
-पहले एक पेज छापें और स्कैन करके देखें। प्रिंट विंडो में वही कागज़ और 100% आकार चुनें। ब्लूटूथ प्रिंटर की असली प्रिंटर पर जाँच नहीं हुई है।
+प्रिंट विंडो में वही कागज़ और 100% आकार चुनें। ब्लूटूथ प्रिंटर की असली प्रिंटर पर जाँच नहीं हुई है।
 यही लेबल फिर बनाने के लिए **यह लेबल बाद के लिए सहेजें** दबाएँ।
 
 ### रिपोर्ट
@@ -183,7 +185,7 @@ Uninstalling the app deletes all its data. Make a backup first.
 
 1. **सेटिंग** में **खाली Excel टेम्पलेट सहेजें** दबाएँ। कंप्यूटर पर "Items" और "Opening Stock" शीट भरें। तारीख 2026-12-31 जैसे लिखें। फ़ॉर्मूले न लिखें।
 2. **Excel से आयात** दबाएँ, फिर **Excel फ़ाइल चुनें**।
-3. संख्याएँ जाँचें। गड़बड़ी दिखे तो फ़ाइल ठीक करें और फिर चुनें।
+3. संख्याएँ जाँचें। गड़बड़ी दिखे तो फ़ाइल ठीक करें और फिर चुनें। बैच की दूसरी तिथियों की चेतावनी से आयात नहीं रुकता।
 4. **आयात करें** दबाएँ। एक भी पंक्ति में गड़बड़ी हो तो कुछ आयात नहीं होता। वही फ़ाइल दोबारा आयात करने पर वही माल दो बार नहीं जुड़ता।
 
 जो वस्तुएँ पहले से हैं, वे वैसी ही रहती हैं। आयात उन्हें नहीं बदलता।

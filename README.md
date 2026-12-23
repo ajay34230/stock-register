@@ -11,8 +11,8 @@ Written in Kotlin with Jetpack Compose and Material 3. English and Hindi.
 - **Exact quantities:** kg/g and L/mL are converted exactly. Packets are converted with a pack size that you confirm for the item.
 - **Safe records:** entries are never changed. A mistake is undone with a linked opposite entry. Issue takes the earliest expiry first.
 - **Stock count:** count one location, scan packets, see differences, then finish the count.
-- **QR labels:** type a label by hand, or make one from an item, batch, receipt, location or packet. The code holds plain text that a normal QR reader can show.
-- **Printing:** several labels per page, common or custom paper sizes, PDF, PNG, Android printing, and TSPL or ESC/POS Bluetooth printers. **No physical printer has been tested.**
+- **QR labels:** type a label by hand, or make one from an item, batch, delivery, location or packet, or for many items at once. Every label is read back before it can be printed. The code holds plain text that a normal QR reader can show.
+- **Printing:** several labels per page, common or custom paper sizes, PDF, PNG, Android printing with a test label, and TSPL or ESC/POS Bluetooth printers. **No physical printer has been tested.**
 - **Reports:** eleven reports with filters, saved as PDF or Excel (.xlsx).
 - **Data:** Excel import with checks before saving, reminders, and backup and restore in one file.
 
@@ -82,7 +82,7 @@ Tests are in `app/src/test`, database schemas in `app/schemas`, and helper scrip
 - [Acceptance checks and known gaps](docs/ACCEPTANCE.md)
 - [Signed release steps](docs/RELEASE.md)
 - [Architecture](docs/ARCHITECTURE.md), [QR format](docs/QR_SPEC.md), [Screen design](docs/UX_BLUEPRINT.md)
-- [Original requirements](docs/MASTER_PROMPT.txt), [Status](STATUS.md)
+- [Original requirements](docs/MASTER_PROMPT.txt), [Status](STATUS.md), [Notes for developers](HANDOFF.md)
 
 ## Licences
 

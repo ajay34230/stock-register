@@ -10,7 +10,7 @@ Package `com.stockregister.app`; debug uses suffix `.debug` and label "XV Invent
 | Need | Choice | Reason |
 |---|---|---|
 | Build | AGP 8.13.2, Gradle 8.14.3 wrapper, Kotlin 2.2.21, KSP 2.2.21-2.0.5 | mutually compatible, stable |
-| UI | Compose BOM 2025.12.01, activity 1.12.4, navigation 2.9.8, lifecycle 2.10.0, paging 3.3.6, appcompat 1.7.1 | appcompat supplies in-app Hindi/English switching and FragmentActivity for biometrics |
+| UI | Compose BOM 2025.12.01, activity 1.12.4, navigation 2.9.8, lifecycle 2.10.0, paging 3.3.6, appcompat 1.7.1 | appcompat supplies in-app Hindi/English switching |
 | Data | Room 2.8.4, coroutines 1.10.2 | |
 | Camera and QR | CameraX 1.5.2, ZXing core 3.5.3 | one Apache-2.0 library encodes and decodes, fully bundled |
 | XLSX | own small streaming writer and SAX reader | Apache POI is too heavy for Android |
@@ -22,20 +22,20 @@ Fonts: bundle Noto Sans and Noto Sans Devanagari (OFL) so labels and PDFs do not
 ## 2. Packages
 
 ```
-core/    Qty, Units, Dates, Outcome/StockError (pure Kotlin)
-data/    entities, DAOs, AppDatabase, Migrations, triggers, Repository
-stock/   StockService (the only writer of ledger and balances), Allocation, CountService, Reconciler
-qr/      QrPayload (encode/parse), QrCodec (ZXing), LabelResolver, SnapshotCompare
-print/   LabelSpec, LabelRenderer, ImagePdf, Output (PDF, share, print), PrinterCommands, BluetoothPrinter
-report/  ReportSpec, ReportQuery, PdfTable, XlsxWriter
-port/    XlsxReader, ImportPlanner, ImportExecutor, BackupWriter, RestoreService
-sys/     Reminders (JobService), Photos, Prefs
-ui/      theme, components, nav, and one package per screen group
+core/    Qty, Units, AppClock and date checks (pure Kotlin)
+data/    entities, DAOs, AppDatabase with triggers, MasterRepository (items, receipts' details, locations, units)
+stock/   StockService (the only writer of ledger and balances), Allocation, CountService, Reconciler, StockError and results
+qr/      QrPayload (encode/parse), QrCodec (ZXing), Labels (label identity, current values, matching, comparison)
+print/   LabelSpec, SheetLayout, LabelRenderer, ImagePdf, Output (PDF, share, print), PrinterCommands, BluetoothPrinter
+report/  Reports, Table, PdfTable, XlsxWriter
+port/    XlsxReader, Importer, Backup (backup and restore)
+sys/     Reminders (with ReminderJob), Photos
+ui/      AppRoot (navigation), theme, components, and one package per screen group
 ```
 
-`core`, `qr/QrPayload`, `stock/Allocation`, `print/Tspl`, `print/EscPos` contain no Android imports.
-UI calls `Repository` for reads (Flow/PagingSource) and `StockService` for posting. Services return a sealed result; no exceptions cross into UI. All DB, file and decode work runs on `Dispatchers.IO` or `Default`.
-Drafts live in `rememberSaveable`; ViewModels hold loaded data and submit state.
+`core`, `qr/QrPayload`, `stock/Allocation` and `print/PrinterCommands` contain no Android imports.
+Screens read the DAOs directly (Flow/PagingSource), save details through `MasterRepository` and post stock through `StockService`. Services return a sealed result for expected problems; the form shows a general message for anything else. All DB, file and decode work runs on `Dispatchers.IO` or `Default`.
+Drafts live in `rememberSaveable`. Two small ViewModels hold the submit state and the chosen import file.
 
 ## 3. Quantities
 
@@ -58,7 +58,7 @@ UUID TEXT primary keys. Calendar dates are ISO `yyyy-MM-dd` TEXT; instants are e
 | Table | Columns (beyond `id`) |
 |---|---|
 | item | code UNIQUE NOCASE, name, category, baseUnit, precision, minMicro, packMicro?, photo?, notes, customJson, archived, createdAt, updatedAt |
-| location | name UNIQUE NOCASE, store, room, rack, shelf, bin, archived. Seed `Unassigned` with a fixed UUID |
+| location | name UNIQUE NOCASE, store, room, rack, shelf, bin, archived. Seeded with one location with a fixed UUID, named "Unassigned" in the language of the first start |
 | unit | code UNIQUE, dimension, allowsDecimal, builtIn |
 | receipt | itemId, receivedDate, supplier, reference, batch, mfgDate?, expiryDate?, enteredMicro, enteredUnit, factorMicro, baseMicro, customJson, createdAt, updatedAt |
 | packet | receiptId, serial, contentMicro; UNIQUE(receiptId, serial) |
@@ -72,7 +72,7 @@ UUID TEXT primary keys. Calendar dates are ISO `yyyy-MM-dd` TEXT; instants are e
 | audit_log | at, entity, entityId, field, oldValue, newValue |
 | alert_state | recordId, kind, threshold, shownAt; PK(recordId, kind, threshold) |
 | import_log | fileSha256, rowKey UNIQUE, at |
-| setting | key PK, value (language, theme, reminder days, printer, `label_layout`) |
+| setting | key PK, value (theme, reminders, printer, `label_layout`). Android stores the language |
 
 Indexes: item(name), item(category), receipt(itemId, expiryDate), receipt(batch), receipt(supplier), movement(opId), movement(itemId, seq), movement(receiptId), movement(issueMovementId), stock_op(localDate, type), balance(itemId), balance(locationId), label(itemId).
 
@@ -111,23 +111,23 @@ Definitions:
 
 Allocation order: dated stock by earliest expiry, then received date, then createdAt, then id; undated stock last in FIFO order. The user sees the split and may choose another eligible batch.
 
-Metadata: editing a receipt or item writes `audit_log`. Quantity, base unit and frozen factors cannot be edited once movements exist. The same item and batch with different expiry or manufacture dates raises a review flag, not a block.
+Metadata: editing a receipt or item writes `audit_log`. Quantity, base unit and frozen factors cannot be edited once movements exist. The same item and batch with different expiry or manufacture dates shows a warning while receiving, editing and importing. It is not a block and is not stored.
 
 Counts: snapshot expected values and the current `seq`. On approval, any later movement touching a counted bucket forces a refresh. Uncounted lines post nothing; a counted zero posts the full variance. A packet scanned twice is ignored with a notice.
 
-Reconciler: recompute every bucket from `movement` and compare with `balance`. Run after restore, after migration and from Settings.
+Reconciler: recompute every bucket from `movement` and compare with `balance`. Run on the staged copy before a restore, after the restore and from Settings.
 
 PDF files are written by `ImagePdf` from full-page greyscale images (labels 300 dpi), not by `PdfDocument`: identical to the PNG on every phone and decodable in JVM tests. PDF text is therefore not selectable.
 
 ## 6. Backup and restore
 
-File: ZIP with `manifest.json` (format, schema, counts, SHA-256 per entry), `stock.db`, `photos/*`. The DB snapshot is produced by copying tables in one read transaction, so it is consistent.
+File: ZIP with `manifest.json` (format, schema, counts, SHA-256 per entry), `stock.db`, `photos/*`. The database files are copied while the write lock is held, so the copy is consistent. Photos and logos that are in use are included.
 Restore:
 1. Copy to staging. Enforce entry count, size, ratio and path limits. Verify hashes.
 2. Reject a newer schema. Allow only known tables; drop foreign triggers and views, then recreate ours. Let Room migrate the staged copy.
 3. Run `integrity_check`, `foreign_key_check` and the reconciler. Show counts and ask for confirmation.
 4. Write a swap journal, close the DB, keep the live DB and photos as rollback, move staging into place, reopen, reconcile. On failure put the originals back.
-5. On start, an unfinished journal is resolved to one complete state. Then relaunch the activity and recalculate alerts.
+5. On start, an unfinished journal is resolved to one complete state. The app restarts after a restore and checks reminders when it opens.
 
 ## 7. Import and export
 

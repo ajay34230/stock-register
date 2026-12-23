@@ -1,51 +1,21 @@
 # STATUS
 
-**Phase:** 2 complete (Sonnet). **Next action:** PLAN step O1, after the user switches to Opus and types CONTINUE.
-Token usage: no counter available, tracked by step only.
+**XV Inventory 1.0.0.** Planning and development are finished, and the fixes from the audit are merged.
 
-| ID | Step | State | Evidence |
-|---|---|---|---|
-| P1 | Planning documents | done | `docs/` |
-| S1 | Foundation | done | `assembleDebug` OK; ManifestTest passes |
-| S2, S3 | Data and stock service | done | 17 unit tests pass, incl. §09 B, C, F and concurrent over-issue |
-| S4, S5 | Inventory UI, stock forms, history, counts, settings | done | 21 tests pass incl. 4 UI flow/render tests |
-| S6, S7 | QR format, scanner, results, QR Maker | done | QR vectors and UI tests pass; camera not tested on a device |
-| S8 | Labels: PNG, PDF, print, Bluetooth | done | `tools/decode_check.py`: PNG and PDF decode; printers untested |
-| S9 | Reports, PDF, XLSX | done | ReportTest; `tools/report_check.py` |
-| S10 | Excel template and import, backup, restore | done | PortTest: exact quantities, repeat import, hostile files, restore killed at each step |
-| S11 | Reminders | done | ReminderTest: once per window, denied permission |
-| S12 | Suite, lint, debug APK | done | 44 tests, 0 failures; lint 0 errors, warnings remain; `assembleDebug` OK |
-| O1–O4 | Audit and release (Opus) | not started | |
+**Last checks**, at commit `c777ae3`: 128 tests, 0 failures, 0 errors; lint 0 errors, 50 warnings, 3 hints. All tests run on a computer. **The app has not been checked on a phone, with a camera or with a printer.**
 
-Verification §09 A–J: not formally run; that is O2. Unit and UI tests cover parts of it on the JVM (Robolectric) only.
+## What remains
+
+1. **Release key:** the owner must create a signing key and build the signed APK. Steps: [docs/RELEASE.md](docs/RELEASE.md). Until then only a debug APK exists.
+2. **Phone check:** install, camera scanning, picture from the gallery, file saving, sharing, notifications, restart after a restore, and TalkBack.
+3. **Printer check:** size and sharpness on paper, and Bluetooth printing with a TSPL and an ESC/POS printer.
+4. **Hindi review** by a native reader.
+5. **Known gaps:** the full list is in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md). First to fix: after a batch name is corrected, Issue, Transfer and "Scan to count" opened from an old batch label do not find the stock.
 
 ## Decisions
-- New app "XV Inventory", `com.stockregister.app`; repo held only a README.
-- Balances are cached and always checkable against an immutable ledger.
-- Expired is derived from the date, never stored.
-- JobScheduler replaces WorkManager to keep network permissions out.
 
-- User scope change: six tabs with full Settings; app lock and backup encryption dropped.
-
-## Open issues (for the audit)
-Never run on a phone or emulator:
-- Camera scanning, torch and tap focus; gallery decode.
-- Android print dialog, share sheet, file pickers.
-- Bluetooth printing (TSPL, ESC/POS): no printer.
-- Daily reminder job, notification display, app restart after restore.
-
-Not done or weak:
-- No release signing key: debug APK only. Its key exists only in this container.
-- 10,000 item / 50,000 movement benchmark not run.
-- Reports, ledger and import preview load all rows into memory.
-- ID-only QR mode not implemented.
-- Bulk labels: all packets of one item only, no selection.
-- Import skips items that already exist; it does not update them.
-- PDF text is not selectable (pages are images).
-- Hindi wording not reviewed by a native reader.
-- Lint: dependency-version, plural and KTX warnings.
-- User guide, test report and licence list still to write (O4).
-- No master-prompt requirement-by-requirement check yet (O1).
-
-## Changed paths
-`app/`, `tools/`, `docs/`, `STATUS.md`, `HANDOFF.md`
+- App ID `com.stockregister.app`; name XV Inventory.
+- Entries are never changed. Balances are stored and can always be checked against the entries.
+- Expired is worked out from the date and never stored.
+- `JobScheduler` is used instead of WorkManager, to keep network permissions out.
+- Chosen by the user: six tabs with Settings as a tab; no app lock, PIN, biometrics or backup password for now.

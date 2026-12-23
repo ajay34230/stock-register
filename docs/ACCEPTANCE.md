@@ -1,8 +1,8 @@
 # Acceptance checks
 
-Based on section 09 of `MASTER_PROMPT.txt`. The code was read at commit `2c19c53`. If later commits change a listed file, check that row again.
+Based on section 09 of `MASTER_PROMPT.txt`. The code was read at commit `c777ae3`. If later commits change a listed file, check that row again.
 
-**Test totals:** TEST_TOTALS
+**Test totals:** 128 tests, 0 failures, 0 errors at commit c777ae3; lint 0 errors, 50 warnings, 3 hints
 
 ## How to read the status
 
@@ -13,7 +13,7 @@ Based on section 09 of `MASTER_PROMPT.txt`. The code was read at commit `2c19c53
 | Needs a real phone/printer | It can only be confirmed on a device |
 | Not applicable | Left out by the user's decision |
 
-All tests run on a computer with Robolectric. **Nothing has been checked on a phone, emulator, camera or printer.** Test classes are in `app/src/test/java/com/stockregister/app`. Code paths below start at `app/src/main/java/com/stockregister/app`.
+All tests run on a computer with Robolectric. **Nothing has been checked on a phone, emulator, camera or printer.** Test classes are in `app/src/test/java/com/stockregister/app`; `ScanUiTest` is in `ScanTest.kt`. Code paths below start at `app/src/main/java/com/stockregister/app`.
 
 The label and report files made by the tests are also checked by `tools/decode_check.py` (zxing-cpp and OpenCV) and `tools/report_check.py` (openpyxl and PyMuPDF). These scripts are run separately; Gradle does not run them.
 
@@ -24,8 +24,11 @@ The label and report files made by the tests are also checked by `tools/decode_c
 | Check | How it is covered | Status |
 |---|---|---|
 | Manual QR adds nothing to inventory | `UiTest.manualLabelPreviewsItsTextAndAddsNoStock` | Automated test |
+| A wrong quantity blocks printing; leaving with typed text asks first | `LabelTest.wrongQuantityBlocksOutputAndLeavingAsksFirst`, `quantityMustBeANumber` | Automated test |
+| A changed label gets a new label ID; a reprint keeps it | `LabelTest.changedLabelGetsANewReferenceAndAReprintKeepsIt`, `sharingOnceUsesUpTheReference` | Automated test |
 | Label picture decodes again | `QrTest.renderedLabelsDecodeAndLeaveAQuietZone`; independent decoders with `tools/decode_check.py` | Automated test |
-| Save PNG or PDF from the editor screen | `ui/qr/LabelEditor.kt`, `export` | Code only, not tested |
+| Codes with 100 different label IDs can all be read | `LabelTest.everyReferenceGivesAReadableCode` | Automated test |
+| Save PNG or PDF from the editor screen | `ui/qr/LabelEditor.kt`. The tests press only Share, which makes a PDF | Code only, not tested |
 | Fresh install in airplane mode | No network permission: `ManifestTest.mergedManifestHasNoNetworkPermission`. Install not done | Needs a real phone/printer |
 | Ordinary QR reader on a second phone | Not done | Needs a real phone/printer |
 
@@ -55,7 +58,11 @@ The label and report files made by the tests are also checked by `tools/decode_c
 | Printed text stays 25; current value is 20 and marked changed | `QrTest.scenarioD_printedValueStaysAndCurrentDiffers` | Automated test |
 | Another device finds no matching record | Same test, with a second empty database | Automated test |
 | Result screen shows 20 kg; scanning changes no stock | `UiTest.scannedLabelShowsCurrentStockBesidePrintedAndChangesNothing` (one scan) | Automated test |
-| Banner and import draft on the second device's screen | `ui/scan/ResultScreen.kt`, `ResultScreen` and `ImportDraft` | Code only, not tested |
+| The result shows when the label was made and the last stock entry | `ScanUiTest.printingTimeAndLastEntryAreShown` | Automated test |
+| Issue and Transfer after a scan take only the scanned stock | `ScanUiTest.issueAndTransferTakeOnlyTheScannedBatch`, `ScanTest.matchedLabelsOpenFormsForExactlyTheirStock` | Automated test |
+| An old label still finds its batch after the batch name is corrected | `LabelTest.batchLabelFollowsACorrectedBatch`. The forms opened from it do not: see gap 2 | Automated test |
+| Another phone's label fills Receive with batch and dates, never the quantity | `ScanUiTest.anotherPhonesLabelFillsReceiveWithoutItsQuantity`, `ScanTest.receiveIsFilledOnlyWithBatchAndRealDates` | Automated test |
+| "Add as a new item" from another phone's label | `ui/scan/ResultScreen.kt`, `ImportDraft`. Only the text cleaning is tested: `ScanTest.importedTextLosesHiddenCharactersButKeepsHindiJoiners` | Code only, not tested |
 | Two real phones and a printed label | Not done | Needs a real phone/printer |
 
 ### E. Difficult and hostile QR text
@@ -67,6 +74,8 @@ The label and report files made by the tests are also checked by `tools/decode_c
 | Duplicate keys, other versions, malformed and random text | `QrTest.badInputIsClassifiedAndNeverThrows` | Automated test |
 | Unknown ID | `QrTest.scenarioD_printedValueStaysAndCurrentDiffers` | Automated test |
 | Spoofed reference | `QrTest.spoofedReferenceIsNotLinked` | Automated test |
+| Links, commands, hidden characters and false references do nothing | `ScanTest.hostileTextIsNeverLinkedToStock`, `ScanUiTest.hostileTextOnlyShowsAPage`, `LabelTest.invisibleCharactersAreShownButHindiJoinersStay` | Automated test |
+| Only the code inside the frame is read | `ScanTest.guideFrameMapsToTheMiddleOfTheImage`, `onlyTheCodeInTheFrameIsRead`, with made-up images and not a camera | Automated test |
 | Packet scanned twice in a count | `StockTest.scanningDuringACountNeverCountsAPacketTwice` | Automated test |
 | Damaged or partly covered QR picture | `qr/QrCodec.kt`, `decode` returns no text | Code only, not tested |
 | Mixed batches: no single date or place is invented | `qr/Labels.kt`, `fields` | Code only, not tested |
@@ -79,7 +88,8 @@ The label and report files made by the tests are also checked by `tools/decode_c
 | FIFO for equal expiry and for undated stock | `stock/Allocation.kt`, `order` | Code only, not tested |
 | Low-stock boundary | `StockTest.lowStockBoundary` | Automated test |
 | Expired stock cannot be issued | `StockTest.expiredAndHeldStockCannotBeIssuedNormally` | Automated test |
-| A direct issue of quarantined or damaged stock is refused | `stock/StockService.kt`, `move`. The test above covers only expired stock | Code only, not tested |
+| A direct issue of quarantined or damaged stock is refused | `StockTest.heldStockIsNeverIssuedEvenWhenAskedForDirectly` | Automated test |
+| The form shows every batch and place that will be used | `SimpleTest.issueShowsWhatIsTakenAndKeepsTheRestBehindMoreDetails` | Automated test |
 | Return limit; returned stock is held until release | `StockTest.returnsAreLimitedAndQuarantined` | Automated test |
 | Uncounted is not zero; stock moved during a count | `StockTest.countKeepsUncountedApartFromZeroAndRechecks`, `countSeesStockThatArrivedOrChangedStatusAfterItBegan`, `typingIntoAnOldCountLineNeverRestoresItsOldExpectedQuantity`; `UiTest.unreadableCountIsNotCounted` | Automated test |
 | App stopped in the middle of a stock entry | One database transaction: `stock/StockService.kt`, `post` | Code only, not tested |
@@ -90,9 +100,13 @@ The label and report files made by the tests are also checked by `tools/decode_c
 |---|---|---|
 | Page count and last label inside the page | `QrTest.sheetLayoutPaginatesAndKeepsTheLastLabelInside` | Automated test |
 | A4, A3 landscape, A5, custom and roll PDFs are written | `QrTest.pdfSheetsHoldEveryCopy`. Every label is decoded by `tools/decode_check.py`, not by the test | Automated test |
+| Page count, sizes, margins and start position | `LabelTest.pageCountMatchesThePlacedLabels`, `labelsMayBeAsLargeAsThePaper`, `millimetresTakeACommaAndWrongValuesAreReported` | Automated test |
+| Bulk labels: every label is checked, a bad one is named and removed only on request | `LabelTest.bulkNamesTheFailingLabelAndCountsTheRest`, `addedFieldsAndChoicesReachEveryBulkLabel` | Automated test |
+| Paper that differs from the page is refused | `LabelTest.printerPaperMustMatchThePage` tests the comparison, not the Android print window | Automated test |
 | PNG decoding, Hindi value inside the code | `QrTest.renderedLabelsDecodeAndLeaveAQuietZone` | Automated test |
 | Printed Hindi letters have the right shape | Pictures in `app/build/qr`; needs a person to look | Code only, not tested |
 | Bluetooth command bytes | `QrTest.printerCommandsCarryTheRaster` | Automated test |
+| The code is read back at the Bluetooth resolution (203 dpi) before sending | `LabelTest.bluetoothSendsOnlyReadableDots` | Automated test |
 | Message when a printer fails | `ui/qr/LabelEditor.kt`; `print/Bluetooth.kt`, `send` | Code only, not tested |
 | Size, sharpness and scanning on paper | Not done. No printer model is verified | Needs a real phone/printer |
 
@@ -102,7 +116,9 @@ The label and report files made by the tests are also checked by `tools/decode_c
 |---|---|---|
 | Same sheet imported twice; leading zeros; exact quantities | `PortTest.importKeepsZerosAndExactQuantitiesAndRepeatsSafely`, `repeatedImportSurvivesCorrectionsRenamesAndArchiving` | Automated test |
 | Bad rows and bad files | `PortTest.anyBadRowBlocksTheWholeImport`, `formulasAndBrokenFilesAreRefused`, `aFloodOfRowsIsRefused`, `hugeExponentInANumberIsRefused` | Automated test |
+| Rows whose batch has other dates are pointed out | `ScanTest.importNotesBatchesWithOtherDatesButStillImports` | Automated test |
 | Backup round trip; old QR references still work | `PortTest.restoreRoundTripKeepsStockPhotosAndOldReferences` | Automated test |
+| The label logo is in the backup | `PortTest.logoOfTheUsualLabelLayoutIsInTheBackup` | Automated test |
 | Damaged or hostile backup | `PortTest.damagedOrHostileBackupsLeaveDataAlone` | Automated test |
 | Interrupted restore | `PortTest.interruptedRestoreAlwaysEndsInOneCompleteState`, `rollbackKeepsEntriesStillInTheWriteAheadLog`, `interruptedRepairIsFinishedAtTheNextStart` | Automated test |
 | Every balance matches the ledger | `Reconciler.mismatches`, checked in most `StockTest` cases and in `PortTest` | Automated test |
@@ -114,12 +130,15 @@ The label and report files made by the tests are also checked by `tools/decode_c
 
 | Check | How it is covered | Status |
 |---|---|---|
-| Dark mode | `LayoutTest.dark`, `UiTest.darkHomeRenders`. These save pictures; a person must judge the layout | Automated test |
-| Large text (1.8×) | `LayoutTest.largeText`, same limit | Automated test |
-| Hindi on a small screen (320 dp) | `LayoutTest.smallHindi`, same limit | Automated test |
-| Denied notifications | `ReminderTest.deniedPermissionSendsNothingAndMarksNothing` | Automated test |
+| Dark mode | `LayoutTest.dark`, `SimpleTest.formsInTheDark`, `UiTest.darkHomeRenders`. These save pictures; a person must judge the look | Automated test |
+| Large text (1.8×) | `LayoutTest.largeText`, `SimpleTest.formsWithLargeText`, `ScanUiTest.resultWithLargeText`, `scanButtonsWithLargeText`, same limit | Automated test |
+| Hindi on a small screen (320 dp) | `LayoutTest.smallHindi`, `SimpleTest.formsOnASmallHindiPhone`, `LabelTest.editorOnASmallHindiPhone`, `ScanUiTest.resultOnASmallHindiPhone`, `scanButtonsOnASmallHindiPhone`, same limit | Automated test |
+| Words on the main buttons, tabs and Home cards are not cut | `LayoutTest`, `wordsFit`, in the three cases above | Automated test |
+| Denied or switched-off notifications | `ReminderTest.deniedPermissionSendsNothingAndMarksNothing`, `notificationsTurnedOffMarkNothing`, `blockedChannelMarksNothing` | Automated test |
+| Date changes and used-up stock in reminders | `ReminderTest.dateChangesReportEachWindowOnce`, `usedUpStockIsNotReminded` | Automated test |
 | Denied camera | `ui/scan/ScanScreen.kt` | Code only, not tested |
-| Rotation and process restart | `rememberSaveable` and view models in the forms | Code only, not tested |
+| Typed text after rotation | `UiTest.itemFormKeepsTypedTextWhenThePhoneIsTurnedAndAsksBeforeLeaving`, `unitNameSurvivesTurningThePhone` | Automated test |
+| Rotation in the other forms; process restart | `rememberSaveable` and view models | Code only, not tested |
 | Low storage | `port/Backup.kt`, `unpack`; other saves show a general message | Code only, not tested |
 | TalkBack | Not done | Needs a real phone/printer |
 | Offline first launch | Not done | Needs a real phone/printer |
@@ -130,7 +149,7 @@ The label and report files made by the tests are also checked by `tools/decode_c
 | Check | How it is covered | Status |
 |---|---|---|
 | Unit tests | `./gradlew testDebugUnitTest`; result in the totals above | Automated test |
-| Lint | `./gradlew lintDebug`; not a test, so its result must be recorded separately | Code only, not tested |
+| Lint | `./gradlew lintDebug`; not a test, so its result is recorded in the totals above | Code only, not tested |
 | APK signature and contents | `apksigner` and `aapt2`, step 6 of `RELEASE.md`; not run for this document | Code only, not tested |
 | Install and launch, device tests | There is no `androidTest` folder | Needs a real phone/printer |
 
@@ -149,69 +168,63 @@ Found by reading the code. "High" means that a user could be misled or lose work
 | # | Requirement | What the code does |
 |---|---|---|
 | 1 | Device, camera and printer checks (09) | None done. No `androidTest` code exists |
-| 2 | Never drop data silently; preview every label (05, 07) | With several labels, only the **first** is previewed and decoded. In `LabelEditor.kt`, `allSpecs` skips any other label whose text is too long, without a message, while the page count still includes it |
-| 3 | Show when the label was generated and the last local update (06) | For a matching label, `Labels.fields` fills Generated with the **present time**, so the current view shows the scan time as "Generated". The last update time is not shown at all |
-| 4 | Correct stock actions for the scanned label (06) | In `ResultScreen.kt`, Receive, Issue and Transfer pass only the item. A scanned batch or packet is not chosen in the form, which starts on "Automatic". `MoveScreen` accepts a scope, but nothing sends one |
-| 5 | Reviewed import from another phone's label (06) | `ImportDraft` copies only the name and unit. Batch, dates, supplier, location and custom fields must be typed again. `ReceiveScreen` accepts batch and dates, but nothing sends them |
-| 6 | Reports and labels must not cut text silently (05, 07) | `report/PdfTable.kt` cuts a cell after 4 lines with "…" and does not wrap long filter lines. Excel files hold the full text |
-| 7 | Room migration tests and upgrade test (09 H) | None. There is one schema version and no migration code yet |
+| 2 | Correct stock actions for the scanned label (06) | After a batch name is corrected, an old batch label still shows the right stock. But Issue and Transfer opened from it (`moveRoute` in `ResultScreen.kt`) and "Scan to count" (`CountService.scan`) still look for the old name and find nothing. The user must choose the stock by hand. Nothing wrong is saved |
+| 3 | Room migration tests and upgrade test (09 H) | None. There is one schema version and no migration code yet |
+| 4 | Release signing (10) | Ready in the build, but there is no owner key yet, so only a debug APK can be supplied |
+| 5 | Hindi everywhere (03) | A native reader has not reviewed the Hindi. The Excel "Info" sheet name and the import template stay English. The first location, "Unassigned", keeps the language used when the app was first opened |
 
 ### Stock and records
 
 | # | Requirement | What the code does |
 |---|---|---|
-| 8 | Warn on likely duplicates (04) | `ItemDao.byName` finds only the same name, ignoring case. "Basmati Rice" and "Rice Basmati" give no warning |
-| 9 | Convert confirmed packs; boxes (04) | Only the unit Packet has a pack size. Box and user-made units cannot be converted, so an item in kg cannot be received in boxes |
-| 10 | Flag conflicting batch metadata for review (04) | A warning appears only while receiving. The conflict is not stored or listed, and editing batch details does not check it |
-| 11 | Recipient and issuer (04) | One name field, shown only for Issue. There is no issuer. The return form has no reference, reason or person, uses only the base unit and always returns to the original location |
-| 12 | Audit metadata changes (04) | Changes to items, receipts and locations are stored in `audit_log`, but no screen shows them |
-| 13 | Archive used records (04) | Items only. Locations have an archive field, but no screen uses it. Units cannot be edited, archived or removed |
-| 14 | Count mode (04) | A count lists only stock already recorded at the location. Stock found there but not recorded must be entered as a receipt or transfer |
+| 6 | Warn on likely duplicates (04) | Names that differ only in case, spaces or punctuation give a warning. Other spellings or word order do not: "Basmati Rice" and "Rice Basmati" |
+| 7 | Convert confirmed packs; boxes (04) | Only the unit Packet has a pack size. Box and user-made units cannot be converted, so an item in kg cannot be received in boxes |
+| 8 | Flag conflicting batch metadata for review (04) | A warning appears while receiving, editing batch details and importing. The conflict is not stored or listed for later |
+| 9 | Recipient and issuer (04) | One name field, shown only for Issue. There is no issuer. The return form has no reference, reason or person, uses only the base unit and always returns to the original location |
+| 10 | Audit metadata changes (04) | Changes to items, receipts and locations are stored in `audit_log`, but no screen shows them |
+| 11 | Archive used records (04) | Items only. Locations have an archive field, but no screen uses it. Units cannot be edited, archived or removed |
+| 12 | Count mode (04) | A count lists only stock already recorded at the location. Stock found there but not recorded must be entered as a receipt or transfer |
 
 ### QR and scanning
 
 | # | Requirement | What the code does |
 |---|---|---|
-| 15 | Show quantity scope explicitly (05) | Scope is always in the code, but the editor hides it and it is not printed on the label. The user cannot turn it on |
-| 16 | Choose font and layout (05) | Text size only. There is no font choice, and text beside or below the code is decided by the label shape. Fields cannot be reordered |
-| 17 | Custom fields in labels (05) | An item's or receipt's own custom fields are not offered. They must be typed again for the label |
-| 18 | Field / Printed / Current table (06) | Changed fields are always stacked, never a table on wide screens. Unchanged fields are not in the comparison |
-| 19 | Location split into store, room, rack, shelf and bin (06) | One line of text |
-| 20 | Collapsible optional sections; Edit details (06) | Sections are always open. There is no Edit button, only "Open item" |
-| 21 | Bulk labels for batches (05) | Bulk works for items, for all receipts of one item and for all packets of one item. There is no bulk choice of batches |
+| 13 | Reviewed import from another phone's label (06) | For an existing item, Receive is filled with the batch and dates. A new item gets only the name and unit. Supplier, location and custom fields must always be typed again |
+| 14 | Show quantity scope explicitly (05) | Scope ("For") is always in the code and can be printed, but its Print tick is off at first |
+| 15 | Choose font and layout (05) | Text size only. There is no font choice, and text beside or below the code is decided by the label shape. Fields cannot be reordered |
+| 16 | Field / Printed / Current table (06) | Changed fields are always stacked, never a table on wide screens. Unchanged fields are not in the comparison |
+| 17 | Location split into store, room, rack, shelf and bin (06) | One line of text |
+| 18 | Collapsible optional sections; Edit details (06) | Only the label ID is behind "More details". There is no Edit button, only "Open item" |
+| 19 | Bulk labels for batches (05) | Bulk works for up to 200 items, for all deliveries of one item and for all packets of one item. There is no bulk choice of batches |
 
 ### Printing, reports and import
 
 | # | Requirement | What the code does |
 |---|---|---|
-| 22 | Preview actual size and page count (07) | One label is shown, scaled to the screen. There is a page count, but no page picture and no actual-size view |
-| 23 | Test label and retry (07) | No "Print test label" button and no retry button. The app shows a message and the user prints again |
-| 24 | Check the code at the intended print resolution (07) | Preview is checked at 300 dpi. Bluetooth prints at 203 dpi without a new check |
-| 25 | Thermal and label sheet presets (07) | One roll choice (one label per page) and four label sizes. There are no named sheet products. The TSPL gap is always 2 mm |
-| 26 | Validation preview for import (07) | Shows counts and row errors, not the rows to be added |
-| 27 | Import coverage (07) | No custom fields, decimal places or photos. Existing items are not updated. Sheet names and headers are English |
-| 28 | Stream large exports (07, 08) | The writers stream, but `Reports.build` first loads all rows into memory |
-| 29 | Backup includes settings (07) | Theme, reminders and printer are included. The app language is stored by Android and is not |
+| 20 | Preview actual size and page count (07) | One label is shown, scaled to the screen. There is a page count, but no page picture and no actual-size view. In a bulk job only the first label is shown; the others are checked and named if they fail |
+| 21 | Retry (07) | There is a test label button, but no retry button. The app shows a message and the user prints again. The test label button uses Android printing, not Bluetooth |
+| 22 | Thermal and label sheet presets (07) | Two roll sizes and four other label sizes. There are no named sheet products. The TSPL gap is always 2 mm |
+| 23 | Validation preview for import (07) | Shows counts, row errors and rows with other batch dates, not the rows to be added |
+| 24 | Import coverage (07) | No custom fields, decimal places or photos. Existing items are not updated. Sheet names and headers are English |
+| 25 | Stream large exports (07, 08) | The writers stream, but `Reports.build` first loads all rows into memory |
+| 26 | Backup includes settings (07) | Theme, reminders, printer and label layout are included. The app language is stored by Android and is not |
 
 ### Reminders, performance and access
 
 | # | Requirement | What the code does |
 |---|---|---|
-| 30 | Recalculate alerts after transactions, date changes and restore (08) | Checked by a daily job, by "Check now" and when the app opens. Not checked after a stock entry or a date change. Off until the user turns it on |
-| 31 | In-app alerts when notifications are denied (08) | Home cards show low, expiring and expired stock. There is no separate alert list. The Home window is always 30 days |
-| 32 | Page long lists (08) | Inventory and history are paged. Count lines, bulk item choice, locations and an item's batches load completely. Home loads all item totals |
-| 33 | Measure on available hardware (08) | `BenchmarkTest.largeRegisterStaysUsable` uses 10,000 items and 50,000 movements on a computer, not a phone. Memory is not measured |
-| 34 | Photo thumbnails (08) | Photos are stored at up to 1024 pixels. No smaller copy is made, and small pictures decode the full file |
-| 35 | TalkBack labels (03) | In `LabelEditor.kt`, `ItemForm.kt`, `SettingsScreens.kt` (Units) and `ResultScreen.kt`, tick boxes or switches are separate from their words. The label preview has no description |
-| 36 | Preserve typed text (03) | `ItemForm` and `LabelEditor` do not warn before leaving with typed text. The batch-details dialog and the new-unit form lose text on rotation |
-| 37 | Hindi everywhere (03) | "Unassigned", the Excel "Info" sheet and the import template stay English. A native reader has not reviewed the Hindi |
-| 38 | Expand items inside Inventory (03) | Batches, places and packets are on the item page, not in the list |
+| 27 | Recalculate alerts after transactions, date changes and restore (08) | Checked by a daily job, by "Check now" and when the app opens. Not checked at once after a stock entry or a date change. Off until the user turns it on |
+| 28 | In-app alerts when notifications are denied (08) | Home cards show low, expiring and expired stock. There is no separate alert list. The Home window is always 30 days |
+| 29 | Page long lists (08) | Inventory and history are paged. Count lines, bulk item choice, locations and an item's batches load completely. Home loads all item totals |
+| 30 | Measure on available hardware (08) | `BenchmarkTest.largeRegisterStaysUsable` uses 10,000 items and 50,000 movements on a computer, not a phone. Memory is not measured |
+| 31 | Photo thumbnails (08) | Photos are stored at up to 1024 pixels. No smaller copy is made, and small pictures decode the full file |
+| 32 | TalkBack (03) | Tick boxes are joined to their words and the label preview has a description, but nobody has used the app with TalkBack |
+| 33 | Expand items inside Inventory (03) | Batches, places and packets are on the item page, not in the list |
 
 ### Delivery and structure
 
 | # | Requirement | What the code does |
 |---|---|---|
-| 39 | Sample QR PNG, A4 PDF and Excel template (10) | The tests make them in `app/build/qr` and `app/build/reports-out`. They are not stored in the repository |
-| 40 | Dependency licences (10) | Groups and links are listed. There are no versions, no full Apache text and no separate list of indirect libraries |
-| 41 | ViewModels and a thin repository (01) | Two small view models. Most screens read the database directly |
-| 42 | Release signing (10) | Ready in the build, but there is no owner key yet, so only a debug APK can be supplied |
+| 34 | Sample QR PNG, A4 PDF and Excel template (10) | The tests make them in `app/build/qr` and `app/build/reports-out`. They are not stored in the repository |
+| 35 | Dependency licences (10) | Groups and links are listed. There are no versions, no full Apache text and no separate list of indirect libraries |
+| 36 | ViewModels and a thin repository (01) | Two small view models. Most screens read the database directly |
