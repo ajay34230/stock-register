@@ -438,4 +438,10 @@
     <string name="set_stock_work">Stock work</string>
     <string name="unit_with_decimals">Decimals allowed</string>
     <string name="unit_whole">Whole numbers only</string>
+    <string name="label_info">Label and stock times</string>
+    <string name="label_made">Label made</string>
+    <string name="last_entry">Last stock entry</string>
+    <string name="printed_quantity">Printed quantity</string>
+    <string name="receive_similar">Receive into this item</string>
+    <string name="receive_similar_note">The printed quantity is not copied. Count the stock and enter it yourself.</string>
 </resources>

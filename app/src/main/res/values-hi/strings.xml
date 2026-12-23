@@ -438,4 +438,10 @@
     <string name="set_stock_work">स्टॉक कार्य</string>
     <string name="unit_with_decimals">दशमलव मान्य</string>
     <string name="unit_whole">केवल पूरी संख्या</string>
+    <string name="label_info">लेबल और स्टॉक का समय</string>
+    <string name="label_made">लेबल बना</string>
+    <string name="last_entry">पिछली स्टॉक प्रविष्टि</string>
+    <string name="printed_quantity">मुद्रित मात्रा</string>
+    <string name="receive_similar">इस वस्तु में प्राप्त करें</string>
+    <string name="receive_similar_note">मुद्रित मात्रा अपने आप नहीं भरी जाती। स्टॉक गिनकर खुद लिखें।</string>
 </resources>

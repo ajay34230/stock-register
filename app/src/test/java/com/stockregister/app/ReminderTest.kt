@@ -1,5 +1,7 @@
 package com.stockregister.app
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import com.stockregister.app.sys.Reminders
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -60,5 +62,53 @@ class ReminderTest {
         assertTrue(Reminders.run(f.context, f.db, LocalDate.parse("2026-12-22")))
         val manager = f.context.getSystemService(android.app.NotificationManager::class.java)
         assertEquals(1, shadowOf(manager).size())
+    }
+
+    private val manager get() = f.context.getSystemService(NotificationManager::class.java)
+    private fun run(day: String) = runBlocking { Reminders.run(f.context, f.db, LocalDate.parse(day)) }
+    private fun grant() = shadowOf(f.context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+
+    @Test fun notificationsTurnedOffMarkNothing() {
+        f.receive(f.item("Milk", "L"), "1", "L", expiry = "2026-12-23")
+        grant()
+        shadowOf(manager).setNotificationsEnabled(false)
+        assertFalse(run("2026-12-22"))
+        assertEquals(0, shadowOf(manager).size())
+        shadowOf(manager).setNotificationsEnabled(true)
+        assertTrue(run("2026-12-22"))
+        assertEquals(1, shadowOf(manager).size())
+    }
+
+    @Test fun blockedChannelMarksNothing() {
+        f.receive(f.item("Milk", "L"), "1", "L", expiry = "2026-12-23")
+        grant()
+        manager.createNotificationChannel(NotificationChannel("stock", "x", NotificationManager.IMPORTANCE_NONE))
+        assertFalse(Reminders.allowed(f.context))
+        assertFalse(run("2026-12-22"))
+        manager.deleteNotificationChannel("stock")
+        assertTrue(run("2026-12-22"))
+    }
+
+    /** Skipped days report only the window reached; a date set back repeats nothing. */
+    @Test fun dateChangesReportEachWindowOnce() {
+        f.receive(f.item("Milk", "L"), "1", "L", expiry = "2027-01-20")
+        assertEquals(1, due("2026-12-22").expiring.size)
+        assertEquals(1, due("2027-01-19").expiring.size)
+        assertEquals(0, due("2027-01-18").marks.count { it.threshold == 1 })
+        assertEquals(0, due("2026-12-22").expiring.size)
+        // Valid through its expiry date, expired the day after.
+        assertEquals(0, due("2027-01-20").expiring.size)
+        assertEquals(1, due("2027-01-21").expiring.size)
+    }
+
+    /** Stock that was issued or thrown away is no longer reminded, without any extra step. */
+    @Test fun usedUpStockIsNotReminded() {
+        val item = f.item("Milk", "L", min = "2")
+        f.receive(item, "5", "L", expiry = "2026-12-23")
+        f.issue(item, "5", "L")
+        val due = due("2026-12-22")
+        assertEquals(emptyList<String>(), due.expiring)
+        assertEquals(listOf("Milk"), due.low)
+        assertEquals(emptyList<String>(), due("2026-12-22").low)
     }
 }

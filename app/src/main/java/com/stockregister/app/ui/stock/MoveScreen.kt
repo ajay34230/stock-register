@@ -61,13 +61,16 @@ fun usable(type: OpType, key: String, sources: List<StockRow>, destination: Stri
 }
 
 /** Limits a form to the stock a scanned label stands for: "scan:receipt:…", "scan:packet:…", "scan:place:…" or "scan:batch:…". */
-private fun inScope(row: StockRow, scope: String): Boolean {
-    val (kind, value) = scope.removePrefix("scan:").split(':', limit = 2)
-    return when (kind) {
+internal fun inScope(row: StockRow, scope: String): Boolean {
+    val rest = scope.removePrefix("scan:")
+    // Everything after the first colon is the value; a batch may hold colons itself.
+    val value = rest.substringAfter(':')
+    return when (rest.substringBefore(':')) {
         "receipt" -> row.balance.receiptId == value
         "packet" -> row.balance.packetKey == value
         "place" -> row.balance.locationId == value
-        else -> row.batch == value
+        "batch" -> row.batch == value
+        else -> false
     }
 }
 

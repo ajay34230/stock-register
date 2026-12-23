@@ -18,7 +18,9 @@ import com.stockregister.app.R
 import com.stockregister.app.core.isExpired
 import com.stockregister.app.core.isIsoDate
 import com.stockregister.app.data.Item
+import com.stockregister.app.data.Label
 import com.stockregister.app.data.LabelKind
+import com.stockregister.app.data.OpType
 import com.stockregister.app.qr.QrPayload
 import com.stockregister.app.qr.QrPayload.Key
 import com.stockregister.app.qr.Resolution
@@ -26,8 +28,13 @@ import com.stockregister.app.stock.Allocation
 import com.stockregister.app.ui.*
 import com.stockregister.app.ui.components.*
 import com.stockregister.app.ui.inventory.Photo
+import com.stockregister.app.ui.inventory.likeEscape
 import com.stockregister.app.ui.qr.editorRoute
+import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 fun keyLabel(key: String): Int? = mapOf(
@@ -39,7 +46,51 @@ fun keyLabel(key: String): Int? = mapOf(
 )[key]
 
 @Composable
-fun keyText(key: String): String = keyLabel(key)?.let { stringResource(it) } ?: key
+fun keyText(key: String): String = keyLabel(key)?.let { stringResource(it) } ?: QrPayload.visible(key)
+
+/** The issue or transfer form for a matched label, limited to the stock the label stands for. */
+internal fun moveRoute(type: OpType, itemId: String, label: Label): String {
+    val scope = when (label.kind) {
+        LabelKind.RECEIPT -> "scan:receipt:${label.receiptId}"
+        LabelKind.PACKET -> "scan:packet:${label.packetId}"
+        LabelKind.LOCATION -> "scan:place:${label.locationId}"
+        LabelKind.BATCH -> "scan:batch:${label.batch.orEmpty()}"
+        LabelKind.ITEM, LabelKind.SNAPSHOT -> return "move/$type/$itemId"
+    }
+    return "move/$type/$itemId?scope=${Uri.encode(scope)}"
+}
+
+/**
+ * Text from another phone's label, made safe to save: no line breaks, control or invisible formatting characters.
+ * The two joiners stay, because Hindi spelling needs them.
+ */
+internal fun importText(text: String, max: Int): String = buildString {
+    text.codePoints().forEach { c ->
+        when (Character.getType(c).toByte()) {
+            Character.CONTROL, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR -> if (Character.isWhitespace(c)) append(' ')
+            Character.FORMAT -> if (c == 0x200C || c == 0x200D) appendCodePoint(c)
+            Character.SURROGATE -> Unit
+            else -> appendCodePoint(c)
+        }
+    }
+}.trim().take(max).trimEnd { it.isHighSurrogate() || it.isWhitespace() }
+
+/** Receive for a local item, filled with the batch and valid dates of another phone's label. Never the quantity. */
+internal fun receiveRoute(itemId: String, fields: Map<String, String>): String {
+    fun date(key: String) = fields[key]?.takeIf(::isIsoDate)
+    // A batch is never shortened: part of one would name a different batch.
+    val batch = importText(fields[Key.BATCH].orEmpty(), Int.MAX_VALUE).takeIf { it.length in 1..QrPayload.MAX_VALUE }
+    return "receive?item=${Uri.encode(itemId)}" +
+        listOf("batch" to batch, "mfg" to date(Key.MANUFACTURED), "expiry" to date(Key.EXPIRY))
+            .joinToString("") { (name, value) -> if (value == null) "" else "&$name=${Uri.encode(value)}" }
+}
+
+private val shownTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+private fun timeText(at: Instant): String = at.atZone(ZoneId.systemDefault()).format(shownTime)
+
+/** Untrusted: anything that is not a time is shown as it was printed. */
+internal fun printedTime(text: String): String =
+    runCatching { timeText(OffsetDateTime.parse(text).toInstant()) }.getOrElse { QrPayload.visible(text) }
 
 private val groups = listOf(
     R.string.grp_stock to listOf(Key.QUANTITY, Key.UNIT, Key.SCOPE),
@@ -102,6 +153,7 @@ private fun Header(fields: Map<String, String>, item: Item?, badges: List<Status
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ResultScreen() {
     val graph = LocalGraph.current
@@ -115,6 +167,10 @@ fun ResultScreen() {
         graph.db.items().summary(item.id, graph.today()).collect { value = it?.isLow == true }
     }
     val resolution by produceState<Resolution?>(null, text) { value = valid?.let { graph.labels.resolve(it) } }
+    val lastEntry by produceState<Long?>(null, resolution) {
+        val item = (resolution as? Resolution.Match)?.item ?: return@produceState
+        value = graph.db.stock().ledgerPart(Long.MAX_VALUE, "", "9999-12-31", item.id, "", "", "", OpType.entries.toSet(), 1).firstOrNull()?.at
+    }
 
     Page(stringResource(R.string.scan_result), onBack = { nav.popBackStack() }) {
         if (valid == null) {
@@ -135,7 +191,8 @@ fun ResultScreen() {
             val printed = valid.fields
             val match = state as? Resolution.Match
             val live = match != null && !showPrinted
-            val shown = if (live) match!!.current else printed
+            // Current values have no printing time of their own; the printed one is shown with the comparison.
+            val shown = if (live) match!!.current.filter { it.first != Key.GENERATED } else printed
             val map = shown.toMap()
 
             when (state) {
@@ -144,10 +201,7 @@ fun ResultScreen() {
                 else -> Banner(stringResource(R.string.snapshot_banner), false)
             }
             if (match != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Switch(showPrinted, { showPrinted = it })
-                    Text(stringResource(R.string.show_printed))
-                }
+                CheckRow(stringResource(R.string.show_printed), showPrinted, { showPrinted = it }, Modifier.fillMaxWidth().testTag("show_printed"), switch = true)
             }
             val badges = buildList {
                 val expiry = map[Key.EXPIRY]
@@ -166,8 +220,8 @@ fun ResultScreen() {
             Header(map, match?.item, badges)
 
             val changes = match?.comparison.orEmpty().filter { it.changed }
-            if (changes.isNotEmpty()) {
-                SectionCard(stringResource(R.string.changed_title)) {
+            if (match != null) {
+                SectionCard(stringResource(if (changes.isEmpty()) R.string.label_info else R.string.changed_title)) {
                     changes.forEach {
                         Column {
                             Text(keyText(it.key), style = MaterialTheme.typography.titleSmall)
@@ -175,18 +229,26 @@ fun ResultScreen() {
                             Text("${stringResource(R.string.current)}: ${it.current.ifEmpty { "—" }}", fontWeight = FontWeight.Bold)
                         }
                     }
+                    valid[Key.GENERATED]?.let { KeyValue(stringResource(R.string.label_made), printedTime(it)) }
+                    lastEntry?.let { KeyValue(stringResource(R.string.last_entry), timeText(Instant.ofEpochMilli(it))) }
                 }
             }
             if (match != null) {
                 val id = match.item.id
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button({ nav.navigate("receive?item=$id") }, Modifier.weight(1f)) { Text(stringResource(R.string.receive), maxLines = 1) }
-                    FilledTonalButton({ nav.navigate("move/ISSUE/$id") }, Modifier.weight(1f)) { Text(stringResource(R.string.issue), maxLines = 1) }
-                    OutlinedButton({ nav.navigate("move/TRANSFER/$id") }, Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
-                        Text(stringResource(R.string.transfer))
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ButtonRow(
+                    { m -> Button({ nav.navigate("receive?item=$id") }, m, contentPadding = TightButton) { Text(stringResource(R.string.receive)) } },
+                    { m ->
+                        FilledTonalButton({ nav.navigate(moveRoute(OpType.ISSUE, id, match.label)) }, m.testTag("scan_issue"), contentPadding = TightButton) {
+                            Text(stringResource(R.string.issue))
+                        }
+                    },
+                    { m ->
+                        OutlinedButton({ nav.navigate(moveRoute(OpType.TRANSFER, id, match.label)) }, m.testTag("scan_transfer"), contentPadding = TightButton) {
+                            Text(stringResource(R.string.transfer))
+                        }
+                    },
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton({ nav.navigate("item/$id") }) { Text(stringResource(R.string.open_item)) }
                     TextButton({ nav.navigate("history?item=$id") }) { Text(stringResource(R.string.history)) }
                     TextButton({
@@ -231,16 +293,25 @@ fun ResultScreen() {
 private fun ImportDraft(fields: Map<String, String>) {
     val graph = LocalGraph.current
     val nav = LocalNav.current
-    val name = fields[Key.NAME].orEmpty().take(120)
+    val name = importText(fields[Key.NAME].orEmpty(), 120)
     if (name.isBlank()) return
-    val similar by produceState(emptyList<Item>(), name) { value = graph.db.items().search(name) }
+    val similar by produceState(emptyList<Item>(), name) { value = graph.db.items().search(likeEscape(name)) }
     if (similar.isNotEmpty()) {
         SectionCard(stringResource(R.string.similar_items)) {
-            similar.take(5).forEach { item -> TextButton({ nav.navigate("item/${item.id}") }) { Text("${item.name} · ${item.code}") } }
+            fields[Key.QUANTITY]?.let {
+                KeyValue(stringResource(R.string.printed_quantity), "$it ${QrPayload.visible(fields[Key.UNIT].orEmpty())}".trim())
+                Text(stringResource(R.string.receive_similar_note), style = MaterialTheme.typography.bodySmall)
+            }
+            similar.take(5).forEach { item ->
+                TextButton({ nav.navigate("item/${item.id}") }) { Text("${item.name} · ${item.code}") }
+                FilledTonalButton({ nav.navigate(receiveRoute(item.id, fields)) }, Modifier.fillMaxWidth().testTag("receive_${item.code}")) {
+                    Text(stringResource(R.string.receive_similar))
+                }
+            }
         }
     }
     OutlinedButton({
-        nav.navigate("itemForm?name=${Uri.encode(name)}&unit=${Uri.encode(fields[Key.UNIT].orEmpty().take(16))}")
+        nav.navigate("itemForm?name=${Uri.encode(name)}&unit=${Uri.encode(importText(fields[Key.UNIT].orEmpty(), 16))}")
     }, Modifier.fillMaxWidth().testTag("import_draft")) { Text(stringResource(R.string.import_draft)) }
     Text(stringResource(R.string.import_note), style = MaterialTheme.typography.bodySmall)
 }
